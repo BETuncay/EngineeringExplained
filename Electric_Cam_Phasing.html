@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Electric cam phaser explainer</title>
+<meta name="claude:search" content="Interactive explainer of an electric cam phaser (ECP) on a four-stroke engine. An animated cylinder with intake and exhaust valves, chain-driven cam sprockets and phaser motors runs in sync with a valve-lift diagram, a phase-versus-time plot and animated gearbox schematics. Sliders and presets set the intake and exhaust phase targets and show the effect on valve overlap and valve events. Also covers harmonic drive, planetary and eccentric (cycloidal) phaser gearboxes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1216);--ink:light-dark(#14171a,#e8ebee);--mute:light-dark(#59626c,#9ba4ae);--line:light-dark(#e2e5e9,#272d34);--pan:light-dark(#f3f5f7,#161a1f);--in:light-dark(#1b5fd6,#5c9dff);--ex:light-dark(#d4401a,#ff7b4f);--mo:light-dark(#08897a,#2fd1b8);--ov:light-dark(#7a3ce0,#a982ff);--st:light-dark(#98a1ab,#69727c);--st2:light-dark(#d9dde2,#323940);--hd:#14181d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,56px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.w{max-width:1240px;margin:0 auto}
+h1,h2{line-height:1.08;margin:0 0 .4em;font-weight:700}
+h2{font-size:clamp(26px,3vw,36px)}
+h3{margin:0 0 .3em;font-size:18px;line-height:1.25}
+p{margin:0 0 .8em;max-width:70ch}
+.in{color:var(--in)}.ex{color:var(--ex)}.mo{color:var(--mo)}.ov{color:var(--ov)}
+canvas{display:block;width:100%}
+button{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:8px 14px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--st)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--mo);outline-offset:2px}
+label.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;font-weight:600;font-size:15px}
+label.sl output{font-weight:500;color:var(--mute);font-variant-numeric:tabular-nums}
+input[type=range]{grid-column:1/-1;width:100%;height:32px;accent-color:var(--ink);margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hd{background:var(--hd);color:#f1f3f5;padding-bottom:clamp(18px,2.5vw,32px)}
+.hd h1{font-size:clamp(30px,4.4vw,50px)}
+.hd p{color:#b9c1c9;font-size:17px;margin:0}
+.hd .k{display:inline-block;width:.8em;height:.8em;border-radius:2px;margin-right:4px;vertical-align:-1px}
+</style>
+<header class="band hd"><div class="w">
+<h1>How an electric cam phaser shifts valve timing</h1>
+<p>The cylinder, the cam sprockets and the lift diagram all run on the same clock, in slow motion. Pick a strategy or drag the targets: the <b style="color:#2fd1b8">motor</b> speeds up or slows down for a moment, the cam drifts against its sprocket, and the <b style="color:#5c9dff">intake</b> and <b style="color:#ff7b4f">exhaust</b> lift curves move with it.</p>
+</div></header>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(16px,3vw,40px);align-items:start}
+@media(max-width:880px){.hero{grid-template-columns:minmax(0,1fr)}}
+#eng{aspect-ratio:100/104;max-width:620px;margin:0 auto}
+#lift{aspect-ratio:16/10;min-height:320px}
+.ro{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px;font-size:14px;font-variant-numeric:tabular-nums}
+.ro div{background:var(--pan);border-radius:8px;padding:10px 12px}
+.ro b{display:block;font-size:15px}
+.ctl{display:grid;gap:14px;margin-top:14px}
+.pre{display:flex;flex-wrap:wrap;gap:8px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#crk{font-variant-numeric:tabular-nums;color:var(--mute);font-size:15px}
+#pdesc{background:var(--pan);border-radius:8px;padding:12px 14px;margin:0;max-width:none;font-size:15px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px}
+@media(max-width:520px){.two{grid-template-columns:minmax(0,1fr)}}
+.note{font-size:13px;color:var(--mute);margin:0}
+</style>
+<section class="band"><div class="w hero">
+ <div>
+  <canvas id="eng" role="img" aria-label="Animated cylinder with piston, crank, intake and exhaust valves, and the two chain-driven cam sprockets with their phaser motors"></canvas>
+  <div class="ro" id="ro"></div>
+ </div>
+ <div>
+  <canvas id="lift" role="img" aria-label="Valve lift in millimetres against crank angle over one 720 degree cycle, intake and exhaust"></canvas>
+  <div class="ctl">
+   <div class="row"><button id="play" type="button">Pause</button><span id="crk"></span></div>
+   <div class="pre" id="pre"></div>
+   <p id="pdesc"></p>
+   <div class="two">
+    <label class="sl"><span class="in">Intake target</span><output id="tIv"></output><input type="range" id="tI" min="-30" max="50" step="1" value="0"></label>
+    <label class="sl"><span class="ex">Exhaust target</span><output id="tEv"></output><input type="range" id="tE" min="-40" max="30" step="1" value="0"></label>
+    <label class="sl">Engine speed<output id="rpmv"></output><input type="range" id="rpm" min="600" max="6000" step="100" value="1500"></label>
+    <label class="sl">Slow motion<output id="slowv"></output><input type="range" id="slow" min="10" max="300" step="5" value="60"></label>
+   </div>
+   <p class="note">Positive = advance (earlier), negative = retard (later), in crank degrees (°CA). The cam itself turns half as far. Timing values are illustrative, not from a specific engine.</p>
+  </div>
+ </div>
+</div></section>
+
+<style>
+.fxs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:780px){.fxs{grid-template-columns:minmax(0,1fr)}}
+.fx{background:var(--pan);border-radius:12px;padding:18px 20px}
+.fx .n{font-size:clamp(34px,4vw,46px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.fx .u{font-size:15px;color:var(--mute);margin:6px 0 10px}
+.fx p{margin:0;font-size:15px}
+</style>
+<section class="band" style="padding-top:0"><div class="w">
+ <h2>What the current phase does</h2>
+ <div class="fxs" id="fx"></div>
+</div></section>
+
+<style>
+.tw{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:clamp(16px,3vw,40px);align-items:start}
+@media(max-width:880px){.tw{grid-template-columns:minmax(0,1fr)}}
+#time{aspect-ratio:16/9;min-height:340px}
+.steps{list-style:none;padding:0;margin:0 0 16px;display:grid;gap:10px;counter-reset:s}
+.steps li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;counter-increment:s}
+.steps li::before{content:counter(s);width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:700;font-size:15px}
+.eq{background:var(--hd);color:#f1f3f5;border-radius:10px;padding:14px 16px;margin:0 0 16px;font-size:15px}
+.eq b{font-size:19px;display:block;margin-bottom:4px}
+.cap{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin-top:8px}
+.cap i{display:inline-block;width:22px;height:0;border-top:3px solid;vertical-align:4px;margin-right:6px}
+.cap i.d{border-top-style:dashed}
+</style>
+<section class="band" style="background:var(--pan)"><div class="w">
+ <h2>Phasing is a short burst of motor speed difference</h2>
+ <div class="tw">
+  <div>
+   <canvas id="time" role="img" aria-label="Cam phase target and actual, and motor speed difference, over the last moments of engine time"></canvas>
+   <div class="cap"><span><i class="in" style="border-color:var(--in)"></i>Intake actual</span><span><i class="d" style="border-color:var(--in)"></i>Intake target</span><span><i style="border-color:var(--ex)"></i>Exhaust actual</span><span><i class="d" style="border-color:var(--ex)"></i>Exhaust target</span></div>
+  </div>
+  <div>
+   <ol class="steps">
+    <li><span>The crankshaft drives both cam sprockets through the chain at exactly half speed: one cam turn per 720° cycle.</span></li>
+    <li><span>Each phaser is a gearbox with three connections: the <b>sprocket</b> (housing), the <b class="mo">electric motor</b> and the <b>camshaft</b>.</span></li>
+    <li><span>If the motor turns at exactly sprocket speed, the whole gearbox turns as one block and the phase holds.</span></li>
+    <li><span>Run the motor faster or slower and the cam creeps against the sprocket, by the speed difference divided by the gear ratio. Remove the difference and the cam stays at its new phase.</span></li>
+   </ol>
+   <div class="eq"><b>Phase rate ≈ 12 × Δn ÷ i</b>°CA per second, with Δn the motor speed minus sprocket speed in rpm and i the gear ratio. (Δn rpm is 6·Δn °/s at the motor, divided by i at the cam, doubled for crank degrees.)</div>
+   <div class="two">
+    <label class="sl">Gear ratio i<output id="ratiov"></output><input type="range" id="ratio" min="30" max="200" step="5" value="80"></label>
+    <label class="sl">Motor speed limit<output id="maxOffv"></output><input type="range" id="maxOff" min="500" max="5000" step="100" value="2500"></label>
+   </div>
+   <p class="note" id="rate" style="margin-top:10px"></p>
+  </div>
+ </div>
+</div></section>
+
+<style>
+.mv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+@media(max-width:980px){.mv{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.mv{grid-template-columns:minmax(0,1fr)}}
+.mv div{border-top:4px solid;padding-top:12px}
+.mv p{font-size:15px;margin:0 0 .5em}
+</style>
+<section class="band"><div class="w">
+ <h2>The four moves and what each is used for</h2>
+ <div class="mv">
+  <div style="border-color:var(--in)"><h3 class="in">Intake advance</h3><p>Intake opens and closes earlier. More overlap, and the valve shuts before the piston can push charge back out.</p><p><b>Used for</b> low-rpm torque, internal EGR, turbo scavenging.</p></div>
+  <div style="border-color:var(--in)"><h3 class="in">Intake retard</h3><p>Intake closes late, well after BDC. Less overlap.</p><p><b>Used for</b> high-rpm power (air momentum keeps filling), part-load efficiency with an open throttle (Atkinson-style), smooth idle.</p></div>
+  <div style="border-color:var(--ex)"><h3 class="ex">Exhaust advance</h3><p>Exhaust opens earlier, while the gas is still hot and under pressure. Less overlap.</p><p><b>Used for</b> catalyst heating after a cold start, easier breathing at high rpm. Costs expansion work.</p></div>
+  <div style="border-color:var(--ex)"><h3 class="ex">Exhaust retard</h3><p>Exhaust opens later and closes later: the gas expands longer, and overlap grows.</p><p><b>Used for</b> efficiency (more expansion work) and internal EGR (less NOx, less pumping loss).</p></div>
+ </div>
+</div></section>
+
+<style>
+.gbw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);align-items:start}
+@media(max-width:880px){.gbw{grid-template-columns:minmax(0,1fr)}}
+#gb{aspect-ratio:1;max-width:520px;margin:0 auto}
+#gbtx ul{padding-left:20px;margin:0 0 .8em}#gbtx li{margin-bottom:4px}
+#gbct{font-variant-numeric:tabular-nums;font-weight:600;background:var(--pan);border-radius:8px;padding:12px 14px;margin:12px 0}
+</style>
+<section class="band" style="background:var(--pan)"><div class="w">
+ <h2>Inside the phaser: three gearbox types</h2>
+ <p>All three do the same job: a large motor rotation becomes a small cam rotation against the sprocket. They are drawn here as if you were sitting on the sprocket, so the sprocket stands still and only the speed difference moves. They are drawn with few teeth so you can see them; real phasers use many more teeth and higher ratios.</p>
+ <div class="row" id="gbtabs" style="margin:16px 0"></div>
+ <div class="gbw">
+  <div><canvas id="gb" role="img" aria-label="Animated schematic of the selected phaser gearbox"></canvas></div>
+  <div>
+   <div id="gbtx"></div>
+   <label class="sl">Motor speed relative to sprocket<output id="gbrelv"></output><input type="range" id="gbrel" min="-30" max="30" step="1" value="12"></label>
+   <div class="row" style="margin-top:10px"><label class="row" style="gap:8px;font-weight:600;font-size:15px;min-height:44px"><input type="checkbox" id="gbabs" style="width:22px;height:22px;accent-color:var(--ink)">Show the whole assembly turning, as in the engine</label><button id="gbreset" type="button">Reset counter</button></div>
+   <div id="gbct"></div>
+  </div>
+ </div>
+</div></section>
+
+<div id="sw" hidden><span data-c="ink" style="color:var(--ink)"></span><span data-c="mute" style="color:var(--mute)"></span><span data-c="line" style="color:var(--line)"></span><span data-c="in" style="color:var(--in)"></span><span data-c="ex" style="color:var(--ex)"></span><span data-c="mo" style="color:var(--mo)"></span><span data-c="ov" style="color:var(--ov)"></span><span data-c="st" style="color:var(--st)"></span><span data-c="st2" style="color:var(--st2)"></span><span data-c="bg" style="color:var(--bg)"></span></div>
+
+<script>
+{
+const $=i=>document.getElementById(i), D=Math.PI/180, TAU=Math.PI*2;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const S={rpm:1500,slow:60,ratio:80,maxOff:2500,tI:0,tE:0,pI:0,pE:0,dnI:0,dnE:0,crank:250,aMI:0,aME:0,play:!reduce,t:0,hist:[]};
+const KP=25;
+const CAM={in:{open:350,dur:240,L:9,c:470},ex:{open:140,dur:230,L:8.5,c:255}};
+function lift(th,k,p){const c=CAM[k];const x=((((th+p-c.open)%720)+720)%720)/c.dur;if(x>=1)return 0;const s=Math.sin(Math.PI*x);return c.L*s*s}
+const md=v=>((v%720)+720)%720;
+
+const K={};function rc(){for(const s of $('sw').children)K[s.dataset.c]=getComputedStyle(s).color}
+function fit(c){const r=c.getBoundingClientRect(),d=window.devicePixelRatio||1,w=Math.max(1,Math.round(r.width)),h=Math.max(1,Math.round(r.height));if(c.width!==w*d||c.height!==h*d){c.width=w*d;c.height=h*d}const x=c.getContext('2d');x.setTransform(d,0,0,d,0,0);return [x,w,h]}
+function tt(v){return Math.min(1,Math.max(0,(Math.cos(v)+.3)/.8))}
+function gear(x,cx,cy,r,N,rot,h,sg,rf){const n=Math.max(160,N*16);for(let i=0;i<=n;i++){const a=i/n*TAU;const R=(rf?rf(a):r)+sg*h*(tt(N*(a-rot))-.5);const X=cx+R*Math.cos(a),Y=cy+R*Math.sin(a);if(i)x.lineTo(X,Y);else x.moveTo(X,Y)}x.closePath()}
+function circ(x,cx,cy,r){x.moveTo(cx+r,cy);x.arc(cx,cy,r,0,TAU)}
+function poly(x,p){x.beginPath();p.forEach((q,i)=>i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.closePath()}
+
+// engine geometry
+const V={in:{S:[43,38.5],C:[33.9,13.1]},ex:{S:[57,38.5],C:[66.1,13.1]}};
+for(const k in V){const v=V[k],dx=v.C[0]-v.S[0],dy=v.C[1]-v.S[1];v.D=Math.hypot(dx,dy);v.ux=dx/v.D;v.uy=dy/v.D;v.dir=Math.atan2(-dy,-dx)}
+
+function valve(x,k,L,col){const v=V[k],[sx,sy]=v.S,ux=v.ux,uy=v.uy,nx=-uy,ny=ux,q=L*.35;
+ const hx=sx-ux*q,hy=sy-uy*q,dt=v.D-3.2-q,tx=sx+ux*dt,ty=sy+uy*dt,bx=tx-ux*2.6,by=ty-uy*2.6;
+ // spring
+ const ex=sx+ux*8,ey=sy+uy*8;x.strokeStyle=K.mute;x.lineWidth=.35;x.beginPath();x.moveTo(bx,by);
+ for(let i=1;i<=12;i++){const f=i/12,s=(i%2?1:-1)*2.1,px=bx+(ex-bx)*f+nx*s*(i<12),py=by+(ey-by)*f+ny*s*(i<12);x.lineTo(px,py)}x.stroke();
+ // stem
+ x.strokeStyle=col;x.lineWidth=1;x.beginPath();x.moveTo(hx+ux*1.4,hy+uy*1.4);x.lineTo(bx,by);x.stroke();
+ // head
+ x.fillStyle=col;poly(x,[[hx+nx*4.2,hy+ny*4.2],[hx-nx*4.2,hy-ny*4.2],[hx-nx*1+ux*1.6,hy-ny*1+uy*1.6],[hx+nx*1+ux*1.6,hy+ny*1+uy*1.6]]);x.fill();
+ // tappet
+ x.fillStyle=K.st;x.strokeStyle=K.mute;x.lineWidth=.3;poly(x,[[tx+nx*2.6,ty+ny*2.6],[tx-nx*2.6,ty-ny*2.6],[bx-nx*2.6,by-ny*2.6],[bx+nx*2.6,by+ny*2.6]]);x.fill();x.stroke();
+}
+function phaser(x,k,p,aM,col){const v=V[k],[cx,cy]=v.C,spr=S.crank/2*D-Math.PI/2;
+ x.fillStyle=K.st;x.strokeStyle=K.mute;x.lineWidth=.3;x.beginPath();gear(x,cx,cy,11.6,36,spr,1.2,1);x.fill();x.stroke();
+ x.fillStyle=K.st2;x.beginPath();circ(x,cx,cy,9.2);x.fill();x.stroke();
+ x.strokeStyle=K.mo;x.lineWidth=.45;x.beginPath();circ(x,cx,cy,6.8);x.stroke();
+ x.fillStyle=K.mo;for(let i=0;i<3;i++){const a=spr+aM*D+i*TAU/3;x.beginPath();circ(x,cx+6.8*Math.cos(a),cy+6.8*Math.sin(a),1.3);x.fill()}
+ const nose=v.dir+((S.crank+p)/2-CAM[k].c/2)*D;
+ x.beginPath();for(let i=0;i<=144;i++){const d=i/144*360-180,r=3.2+.35*lift(CAM[k].c-2*d,k,0),a=nose+d*D,X=cx+r*Math.cos(a),Y=cy+r*Math.sin(a);if(i)x.lineTo(X,Y);else x.moveTo(X,Y)}x.closePath();
+ x.fillStyle=col;x.globalAlpha=.92;x.fill();x.globalAlpha=1;x.strokeStyle=K.ink;x.lineWidth=.25;x.stroke();
+ x.fillStyle=K.ink;x.beginPath();circ(x,cx,cy,.8);x.fill();
+ // sprocket mark and phase arc
+ x.strokeStyle=K.ink;x.lineWidth=.6;x.beginPath();x.moveTo(cx+9.2*Math.cos(spr),cy+9.2*Math.sin(spr));x.lineTo(cx+11.4*Math.cos(spr),cy+11.4*Math.sin(spr));x.stroke();
+ const e=spr+p/2*D;x.strokeStyle=col;x.lineWidth=1.1;x.beginPath();x.arc(cx,cy,10.3,spr,e,p<0);x.stroke();
+ x.lineWidth=.6;x.beginPath();x.moveTo(cx+8.4*Math.cos(e),cy+8.4*Math.sin(e));x.lineTo(cx+12.2*Math.cos(e),cy+12.2*Math.sin(e));x.stroke();
+}
+function drawEngine(){const [x,w,h]=fit($('eng'));x.clearRect(0,0,w,h);
+ const s=Math.min(w/100,h/104);x.save();x.translate((w-100*s)/2,(h-104*s)/2+2.5*s);x.scale(s,s);x.lineJoin='round';x.lineCap='round';
+ const th=S.crank,m=md(th),li=lift(m,'in',S.pI),le=lift(m,'ex',S.pE),tr=th*D;
+ const px=50+9*Math.sin(tr),py=86-9*Math.cos(tr),yp=86-(9*Math.cos(tr)+Math.sqrt(676-81*Math.sin(tr)**2)),top=yp-5;
+ // chain
+ x.beginPath();const ri=13,rcr=7.2;x.arc(33.9,13.1,ri,Math.PI,1.5*Math.PI);x.lineTo(66.1,13.1-ri);x.arc(66.1,13.1,ri,1.5*Math.PI,0);x.lineTo(50+rcr,86);x.arc(50,86,rcr,0,Math.PI);x.closePath();
+ x.setLineDash([1.1,.7]);x.lineDashOffset=-((th*D*rcr)%1.8);x.strokeStyle=K.mute;x.lineWidth=1.2;x.stroke();x.setLineDash([]);
+ // gas
+ let gc=null,ga=0;if(m<50){gc='#ff9d1c';ga=.55*(1-m/50)}else if(li>.05&&le>.05){gc=K.ov;ga=.32}else if(le>.05){gc=K.ex;ga=.1+.025*le}else if(li>.05){gc=K.in;ga=.08+.025*li}
+ if(gc){x.globalAlpha=ga;x.fillStyle=gc;poly(x,[[36.8,top],[36.8,41],[50,36],[63.2,41],[63.2,top]]);x.fill();x.globalAlpha=1}
+ if(m<10||m>715){x.fillStyle='#ffcc33';x.beginPath();circ(x,50,37.6,1.3);x.fill()}
+ // crank
+ x.fillStyle=K.st;x.strokeStyle=K.mute;x.lineWidth=.3;x.beginPath();gear(x,50,86,6.4,18,tr,1,1);x.fill();x.stroke();
+ const a=tr-Math.PI/2;x.fillStyle=K.st2;x.beginPath();x.arc(50,86,7.5,a+Math.PI/2,a+1.5*Math.PI);x.closePath();x.fill();x.stroke();
+ x.strokeStyle=K.st;x.lineWidth=3;x.beginPath();x.moveTo(50,86);x.lineTo(px,py);x.stroke();
+ x.strokeStyle=K.mute;x.lineWidth=2.6;x.beginPath();x.moveTo(px,py);x.lineTo(50,yp);x.stroke();
+ x.fillStyle=K.ink;x.beginPath();circ(x,px,py,1.1);circ(x,50,yp,1);x.fill();
+ // piston
+ x.fillStyle=K.st;x.strokeStyle=K.mute;x.lineWidth=.3;x.fillRect(37.2,top,25.6,9.6);x.strokeRect(37.2,top,25.6,9.6);
+ x.strokeStyle=K.st2;x.lineWidth=.5;[1.6,3.1].forEach(o=>{x.beginPath();x.moveTo(37.2,top+o);x.lineTo(62.8,top+o);x.stroke()});
+ // head and walls
+ x.fillStyle=K.st2;x.strokeStyle=K.st;x.lineWidth=.35;poly(x,[[30,26.5],[70,26.5],[70,41],[63.2,41],[50,36],[36.8,41],[30,41]]);x.fill();x.stroke();
+ x.fillRect(31.5,41,5.3,35);x.strokeRect(31.5,41,5.3,35);x.fillRect(63.2,41,5.3,35);x.strokeRect(63.2,41,5.3,35);
+ valve(x,'in',li,K.in);valve(x,'ex',le,K.ex);
+ phaser(x,'in',S.pI,S.aMI,K.in);phaser(x,'ex',S.pE,S.aME,K.ex);
+ // labels
+ const fs=Math.max(3.1,13/s);x.font='600 '+fs+'px "IBM Plex Sans",system-ui,sans-serif';
+ const sg=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(1)+'°CA';
+ x.textAlign='left';x.fillStyle=K.in;x.fillText('Intake cam',0,30.5);x.fillStyle=K.ink;x.fillText(sg(S.pI),0,30.5+fs*1.15);
+ x.textAlign='right';x.fillStyle=K.ex;x.fillText('Exhaust cam',100,30.5);x.fillStyle=K.ink;x.fillText(sg(S.pE),100,30.5+fs*1.15);
+ x.restore();
+}
+
+function drawLift(){const [x,w,h]=fit($('lift'));x.clearRect(0,0,w,h);
+ const L=40,R=12,T=34,B=64,pw=w-L-R,ph=h-T-B,X=t=>L+t/720*pw,Y=v=>T+(1-v/10)*ph,F='"IBM Plex Sans",system-ui,sans-serif';
+ x.font='600 13px '+F;x.textAlign='center';
+ [['Power','Pwr'],['Exhaust','Exh'],['Intake','Int'],['Compression','Comp']].forEach((n,i)=>{x.fillStyle=i==1?K.ex:i==2?K.in:K.st;x.globalAlpha=.14;x.fillRect(X(i*180)+1,T-28,pw/4-2,22);x.globalAlpha=1;x.fillStyle=K.ink;x.fillText(pw/4>100?n[0]+' stroke':pw/4>70?n[0]:n[1],X(i*180+90),T-12)});
+ x.strokeStyle=K.line;x.lineWidth=1;[0,180,360,540,720].forEach(t=>{x.beginPath();x.moveTo(X(t),T);x.lineTo(X(t),T+ph);x.stroke()});[0,5,10].forEach(v=>{x.beginPath();x.moveTo(L,Y(v));x.lineTo(L+pw,Y(v));x.stroke()});
+ x.font='13px '+F;x.fillStyle=K.mute;x.textAlign='right';[0,5,10].forEach(v=>x.fillText(v,L-8,Y(v)+4));x.save();x.translate(13,T+ph/2);x.rotate(-Math.PI/2);x.textAlign='center';x.fillText('valve lift, mm',0,0);x.restore();
+ x.textAlign='center';['TDC','BDC','TDC','BDC','TDC'].forEach((n,i)=>x.fillText(n,Math.min(Math.max(X(i*180),L+12),L+pw-12),T+ph+18));
+ const n=Math.ceil(pw),ci=[],ce=[];for(let i=0;i<=n;i++){const t=i/n*720;ci.push(lift(t,'in',S.pI));ce.push(lift(t,'ex',S.pE))}
+ // ghosts
+ x.setLineDash([4,4]);x.strokeStyle=K.mute;x.lineWidth=1.2;for(const k of['in','ex']){x.beginPath();for(let i=0;i<=n;i++){const t=i/n*720,v=lift(t,k,0);if(i)x.lineTo(X(t),Y(v));else x.moveTo(X(t),Y(v))}x.stroke()}x.setLineDash([]);
+ // overlap
+ x.fillStyle=K.ov;x.globalAlpha=.55;for(let i=0;i<=n;i++){const v=Math.min(ci[i],ce[i]);if(v>.02)x.fillRect(L+i,Y(v),1.2,Y(0)-Y(v))}x.globalAlpha=1;
+ for(const [arr,col] of [[ce,K.ex],[ci,K.in]]){x.beginPath();arr.forEach((v,i)=>{const X0=L+i/n*pw;if(i)x.lineTo(X0,Y(v));else x.moveTo(X0,Y(v))});x.strokeStyle=col;x.lineWidth=2.4;x.stroke();x.lineTo(L+pw,Y(0));x.lineTo(L,Y(0));x.closePath();x.fillStyle=col;x.globalAlpha=.12;x.fill();x.globalAlpha=1}
+ // events
+ const ev=[['IVO',md(350-S.pI),K.in,1],['IVC',md(590-S.pI),K.in,1],['EVO',md(140-S.pE),K.ex,2],['EVC',md(370-S.pE),K.ex,2]];
+ x.font='600 13px '+F;ev.forEach(([nm,t,c,r])=>{x.strokeStyle=c;x.lineWidth=2;x.beginPath();x.moveTo(X(t),Y(0)-4);x.lineTo(X(t),Y(0)+5);x.stroke();x.fillStyle=c;x.textAlign='center';x.fillText(nm+' '+Math.round(t)+'°',Math.min(Math.max(X(t),L+30),L+pw-30),T+ph+18+r*18)});
+ // cursor
+ const m=md(S.crank);x.strokeStyle=K.ink;x.globalAlpha=.55;x.lineWidth=1.5;x.beginPath();x.moveTo(X(m),T-4);x.lineTo(X(m),T+ph);x.stroke();x.globalAlpha=1;
+ [['in',S.pI,K.in],['ex',S.pE,K.ex]].forEach(([k,p,c])=>{const v=lift(m,k,p);if(v>0){x.fillStyle=c;x.beginPath();circ(x,X(m),Y(v),4.5);x.fill()}});
+}
+
+function drawTime(){const [x,w,h]=fit($('time'));x.clearRect(0,0,w,h);
+ const L=52,R=14,T=28,gap=46,B=30,ph=(h-T-B-gap)/2,pw=w-L-R,W=6/S.slow,t1=S.t,t0=t1-W,X=t=>L+(t-t0)/W*pw,F='"IBM Plex Sans",system-ui,sans-serif';
+ const Y1=v=>T+(55-v)/100*ph,o2=T+ph+gap,Y2=v=>o2+(S.maxOff-v)/(2*S.maxOff)*ph;
+ x.font='600 14px '+F;x.fillStyle=K.ink;x.textAlign='left';x.fillText('Cam phase, °CA',L,T-10);x.fillText('Motor speed minus sprocket speed, rpm',L,o2-10);
+ x.font='13px '+F;x.strokeStyle=K.line;x.lineWidth=1;x.fillStyle=K.mute;x.textAlign='right';
+ [-40,0,40].forEach(v=>{x.beginPath();x.moveTo(L,Y1(v));x.lineTo(L+pw,Y1(v));x.stroke();x.fillText((v>0?'+':'')+v,L-8,Y1(v)+4)});
+ [-S.maxOff,0,S.maxOff].forEach(v=>{x.beginPath();x.moveTo(L,Y2(v));x.lineTo(L+pw,Y2(v));x.stroke();x.fillText((v>0?'+':'')+v,L-8,Y2(v)+4)});
+ x.textAlign='left';x.fillText('−'+(W*1000).toFixed(W<.05?1:0)+' ms engine time',L,h-8);x.textAlign='right';x.fillText('now',L+pw,h-8);
+ const H=S.hist;if(H.length<2)return;
+ const ser=[[0,K.in,1,Y1],[1,K.in,0,Y1],[2,K.ex,1,Y1],[3,K.ex,0,Y1],[4,K.in,0,Y2],[5,K.ex,0,Y2]];
+ for(const [j,c,d,Yf] of ser){x.setLineDash(d?[6,5]:[]);x.strokeStyle=c;x.lineWidth=d?1.6:2.4;x.beginPath();H.forEach((e,i)=>{const X0=X(e.t),Y0=Yf(e.a[j]);if(i)x.lineTo(X0,Y0);else x.moveTo(X0,Y0)});x.stroke()}x.setLineDash([]);
+}
+
+// gearbox
+const GB={type:'harm',rel:12,abs:false,a:0,B:0,play:!reduce};
+const GBI={
+ harm:{n:'Harmonic drive',r:-25,tx:'<h3>Harmonic drive (strain wave gear)</h3><p>The <b class="mo">motor</b> spins an oval <b class="mo">wave generator</b>. It squeezes a thin, flexible gear ring (the <b>flexspline</b>, connected to the <b>camshaft</b>) into an oval, so its teeth only engage the rigid outer ring (the <b>circular spline</b>, on the sprocket) at two points. The flexspline has slightly fewer teeth, so every motor turn walks it back by the tooth difference.</p><ul><li><b>Ratio</b> = flexspline teeth ÷ tooth difference. Drawn: 50 ÷ (52 − 50) = 25:1. Real units reach roughly 50 to 200:1 in a single stage.</li><li>The cam turns opposite to the motor’s relative rotation.</li><li><b>Pros:</b> very high ratio, compact, almost no backlash.</li><li><b>Cons:</b> the flexspline flexes every turn (fatigue), and the part is costly to make.</li></ul>'},
+ plan:{n:'Planetary',r:5,tx:'<h3>Planetary gearbox</h3><p>The <b class="mo">motor</b> drives the <b class="mo">sun gear</b> in the middle. Three planet gears roll between the sun and the <b>ring gear</b> (on the sprocket), and the <b>planet carrier</b> they sit on drives the <b>camshaft</b>.</p><ul><li><b>Ratio</b> of one simple stage = 1 + ring teeth ÷ sun teeth. Drawn: 1 + 48 ÷ 12 = 5:1, turning the same way as the motor.</li><li>One simple stage is too low for a phaser, so designs use compound stages, such as a Wolfrom set with two ring gears of slightly different tooth counts, to get a high ratio.</li><li><b>Pros:</b> robust, well understood, the load is spread over several planets.</li><li><b>Cons:</b> more parts, some backlash unless preloaded.</li></ul>'},
+ ecc:{n:'Eccentric (cycloidal)',r:-24,tx:'<h3>Eccentric / cycloidal gearbox</h3><p>The <b class="mo">motor</b> shaft carries an <b class="mo">eccentric</b>. It makes an inner gear wobble around inside a <b>ring gear</b> (on the sprocket) that has one tooth more. Each motor turn, the wobbling gear rolls back by one tooth. <b>Pins</b> on the camshaft side pass through oversized holes in it, taking out its slow rotation and leaving the wobble behind.</p><ul><li><b>Ratio</b> = inner gear teeth ÷ tooth difference. Drawn: 24 ÷ (25 − 24) = 24:1, turning opposite to the motor.</li><li><b>Pros:</b> high ratio in one stage, robust teeth, high torque capacity, compact.</li><li><b>Cons:</b> the wobble needs balancing, and the pin coupling adds parts and friction.</li></ul>'}
+};
+function ring(x,R0,N,rot,h,r){x.beginPath();circ(x,50,50,R0);gear(x,50,50,r,N,rot,h,-1);x.fillStyle=K.st;x.fill('evenodd');x.strokeStyle=K.mute;x.lineWidth=.3;x.stroke()}
+function drawGB(dt){
+ if(GB.play){GB.a+=GB.rel*6*dt;if(GB.abs)GB.B+=8*TAU/60*dt}
+ const [x,w,h]=fit($('gb'));x.clearRect(0,0,w,h);const s=Math.min(w,h)/100;x.save();x.translate((w-100*s)/2,(h-100*s)/2);x.scale(s,s);x.lineJoin='round';
+ const B=GB.B,a=B+GB.a*D,cam=K.ink;
+ if(GB.type==='harm'){
+  const Nc=52,Nf=50,Rc=40,hh=2.2,d=3.2,Rf=Rc-d,rf=f=>Rf+d*Math.cos(2*(f-a)),out=a-(Nc*(a-B)-Math.PI)/Nf;
+  ring(x,47,Nc,B,hh,Rc);
+  x.beginPath();gear(x,50,50,0,Nf,out,hh,1,rf);const inner=f=>rf(f)-hh/2-2.4;const n=320;for(let i=n;i>=0;i--){const f=i/n*TAU,r=inner(f),X=50+r*Math.cos(f),Y=50+r*Math.sin(f);if(i===n)x.moveTo(X,Y);else x.lineTo(X,Y)}x.closePath();
+  x.fillStyle=K.st2;x.fill('evenodd');x.strokeStyle=K.mute;x.lineWidth=.3;x.stroke();
+  x.beginPath();for(let i=0;i<=n;i++){const f=i/n*TAU,r=inner(f)-.6,X=50+r*Math.cos(f),Y=50+r*Math.sin(f);if(i)x.lineTo(X,Y);else x.moveTo(X,Y)}x.closePath();x.fillStyle=K.mo;x.globalAlpha=.35;x.fill();x.globalAlpha=1;x.strokeStyle=K.mo;x.lineWidth=1.4;x.stroke();
+  x.strokeStyle=K.bg;x.lineWidth=.5;x.beginPath();for(let i=0;i<=n;i++){const f=i/n*TAU,r=inner(f)-2.4,X=50+r*Math.cos(f),Y=50+r*Math.sin(f);if(i)x.lineTo(X,Y);else x.moveTo(X,Y)}x.closePath();x.stroke();
+  x.fillStyle=K.bg;x.beginPath();circ(x,50,50,6);x.fill();
+  x.strokeStyle=cam;x.lineWidth=2.2;x.lineCap='round';x.beginPath();x.moveTo(50+(inner(out)+.3)*Math.cos(out),50+(inner(out)+.3)*Math.sin(out));x.lineTo(50+(rf(out)+.8)*Math.cos(out),50+(rf(out)+.8)*Math.sin(out));x.stroke();
+  x.strokeStyle=K.mo;x.lineWidth=1.6;x.beginPath();x.moveTo(50,50);x.lineTo(50+5.5*Math.cos(a),50+5.5*Math.sin(a));x.stroke();
+ }else if(GB.type==='plan'){
+  const Zs=12,Zr=48,Zp=18,Rr=40,Rs=10,Rp=15,hh=2.2,c=B+(a-B)/5;
+  const P=[0,1,2].map(k=>{const ck=c+k*TAU/3,pr=ck+Math.PI-(Math.PI-Zs*(ck-a))/Zp;return [ck,pr]});
+  const rr=P[0][0]-(Zp*(P[0][0]-P[0][1])-Math.PI)/Zr;
+  ring(x,47,Zr,rr,hh,Rr);
+  x.fillStyle=cam;x.globalAlpha=.18;poly(x,P.map(([ck])=>[50+25*Math.cos(ck),50+25*Math.sin(ck)]));x.fill();x.globalAlpha=1;
+  P.forEach(([ck,pr])=>{const px=50+25*Math.cos(ck),py=50+25*Math.sin(ck);x.beginPath();gear(x,px,py,Rp,Zp,pr,hh,1);x.fillStyle=K.st2;x.fill();x.strokeStyle=K.mute;x.lineWidth=.3;x.stroke();x.fillStyle=cam;x.beginPath();circ(x,px,py,2.2);x.fill()});
+  x.strokeStyle=cam;x.lineWidth=1.4;x.beginPath();P.forEach(([ck],i)=>{const px=50+25*Math.cos(ck),py=50+25*Math.sin(ck);if(i)x.lineTo(px,py);else x.moveTo(px,py)});x.closePath();x.stroke();
+  x.beginPath();gear(x,50,50,Rs,Zs,a,hh,1);x.fillStyle=K.mo;x.fill();x.strokeStyle=K.mute;x.lineWidth=.3;x.stroke();
+  x.fillStyle=K.bg;x.beginPath();circ(x,50,50,2.4);x.fill();
+ }else{
+  const Z1=24,Z2=25,R2=40,R1=38.4,e=1.6,hh=2.4,g=a-(Z2*(a-B)+Math.PI)/Z1,ix=50+e*Math.cos(a),iy=50+e*Math.sin(a);
+  ring(x,47,Z2,B,hh,R2);
+  x.fillStyle=cam;x.globalAlpha=.12;x.beginPath();circ(x,50,50,27);x.fill();x.globalAlpha=1;
+  x.beginPath();gear(x,ix,iy,R1,Z1,g,hh,1);for(let k=0;k<6;k++){const q=g+k*TAU/6;circ(x,ix+20*Math.cos(q),iy+20*Math.sin(q),5.6)}circ(x,ix,iy,9.6);
+  x.fillStyle=K.st2;x.fill('evenodd');x.strokeStyle=K.mute;x.lineWidth=.3;x.stroke();
+  x.fillStyle=cam;for(let k=0;k<6;k++){const q=g+k*TAU/6;x.beginPath();circ(x,50+20*Math.cos(q),50+20*Math.sin(q),4);x.fill()}
+  x.fillStyle=K.mo;x.beginPath();circ(x,ix,iy,9);x.fill();x.fillStyle=K.bg;x.beginPath();circ(x,50,50,3);x.fill();
+  x.strokeStyle=K.bg;x.lineWidth=1.2;x.beginPath();x.moveTo(50,50);x.lineTo(50+7.5*Math.cos(a),50+7.5*Math.sin(a));x.stroke();
+ }
+ // sprocket reference mark
+ x.fillStyle=K.ink;x.beginPath();x.moveTo(50+47*Math.cos(B-Math.PI/2),50+47*Math.sin(B-Math.PI/2));x.lineTo(50+50*Math.cos(B-Math.PI/2-.05),50+50*Math.sin(B-Math.PI/2-.05));x.lineTo(50+50*Math.cos(B-Math.PI/2+.05),50+50*Math.sin(B-Math.PI/2+.05));x.closePath();x.fill();
+ x.restore();
+}
+
+// UI
+const fmtP=v=>v==0?'0° (base)':(v>0?'+':'−')+Math.abs(v)+'° '+(v>0?'advance':'retard');
+const SL={tI:fmtP,tE:fmtP,rpm:v=>v+' rpm',slow:v=>v+'× slower',ratio:v=>v+' : 1',maxOff:v=>'±'+v+' rpm',gbrel:v=>(v>0?'+':'')+v+' rpm'};
+function setOut(id){$(id+'v').textContent=SL[id](+$(id).value)}
+for(const id in SL){$(id).addEventListener('input',()=>{const v=+$(id).value;if(id==='gbrel')GB.rel=v;else S[id]=v;setOut(id);if(id==='tI'||id==='tE')markPre(-1)});}
+const PR=[
+ {n:'Base timing',i:0,e:0,d:'Both cams at their base position: 20° overlap, intake closes 50° after BDC, exhaust opens 40° before BDC.'},
+ {n:'Idle',i:-10,e:10,d:'Retard the intake, advance the exhaust: the valves no longer overlap, so hardly any exhaust gas stays in the cylinder. Combustion stays stable at very low load.'},
+ {n:'Low-rpm full load',i:35,e:5,d:'Advance the intake: it closes early, so the slow piston can’t push fresh charge back out. More torque low down. With a turbo, the large overlap also lets boost air sweep residual gas out (scavenging).'},
+ {n:'Part load, late IVC',i:-25,e:-20,d:'Retard the intake strongly: the piston pushes part of the charge back into the intake, so the throttle can open wider for the same torque. Less pumping loss (Atkinson-style). The retarded exhaust lets the gas expand longer.'},
+ {n:'Internal EGR',i:20,e:-25,d:'Advance the intake, retard the exhaust: big overlap. Exhaust gas flows back into the intake port and is pulled in again, lowering combustion temperature (NOx) and pumping loss.'},
+ {n:'High-rpm power',i:-15,e:5,d:'Retard the intake: at high rpm the incoming air has so much momentum that it keeps filling the cylinder after BDC, so a late close traps more air.'},
+ {n:'Catalyst heating',i:-10,e:30,d:'Advance the exhaust: it opens early, so hot gas leaves before it has given up much energy, heating the catalyst quickly after a cold start.'}];
+$('pre').innerHTML=PR.map((p,i)=>'<button type="button" data-i="'+i+'" aria-pressed="false">'+p.n+'</button>').join('');
+function markPre(i){[...$('pre').children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i));$('pdesc').textContent=i<0?'Custom targets. The phasers move toward them at the speed the motor and gear ratio allow.':PR[i].d}
+function applyPre(i){const p=PR[i];$('tI').value=p.i;$('tE').value=p.e;S.tI=p.i;S.tE=p.e;setOut('tI');setOut('tE');markPre(i)}
+$('pre').addEventListener('click',e=>{const b=e.target.closest('button');if(b)applyPre(+b.dataset.i)});
+$('play').addEventListener('click',()=>{S.play=!S.play;GB.play=S.play;$('play').textContent=S.play?'Pause':'Play'});
+$('play').textContent=S.play?'Pause':'Play';
+$('gbtabs').innerHTML=Object.entries(GBI).map(([k,v])=>'<button type="button" data-k="'+k+'" aria-pressed="'+(k===GB.type)+'">'+v.n+'</button>').join('');
+function setGB(k){GB.type=k;[...$('gbtabs').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));$('gbtx').innerHTML=GBI[k].tx}
+$('gbtabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setGB(b.dataset.k)});
+$('gbabs').addEventListener('change',()=>{GB.abs=$('gbabs').checked;if(!GB.abs)GB.B=0});
+$('gbreset').addEventListener('click',()=>{GB.a=0;GB.B=0});
+for(const id of['rpm','slow','ratio','maxOff']){S[id]=+$(id).value}
+for(const id in SL)setOut(id);
+applyPre(4);setGB('harm');
+
+function step(dt){const sd=dt/S.slow;S.t+=sd;S.crank+=S.rpm*6*sd;
+ for(const k of['I','E']){const err=S['t'+k]-S['p'+k];let dn=KP*err*S.ratio/12;dn=Math.max(-S.maxOff,Math.min(S.maxOff,dn));const rate=12*dn/S.ratio;S['p'+k]+=rate*sd;S['dn'+k]=dn;S['aM'+k]+=dn*6*sd}
+ S.hist.push({t:S.t,a:[S.tI,S.pI,S.tE,S.pE,S.dnI,S.dnE]});const lim=S.t-6.2/S.slow;while(S.hist.length&&S.hist[0].t<lim)S.hist.shift();if(S.hist.length>4000)S.hist.splice(0,S.hist.length-4000);
+}
+const strokeN=m=>m<180?'power stroke':m<360?'exhaust stroke':m<540?'intake stroke':'compression stroke';
+function fxText(){const ov=20-S.pE+S.pI,ivc=50-S.pI,evo=40+S.pE;
+ const o=ov<0?'The valves are never open together. Hardly any exhaust gas stays in the cylinder: stable idle, but no internal EGR.':ov<25?'Moderate overlap: a balanced setting.':ov<50?'Large overlap: exhaust gas flows back and is pulled in again (internal EGR). Lower NOx and pumping loss at part load; with a turbo at low rpm, boost air can scavenge straight through.':'Very large overlap: lots of internal EGR. Good for part-load efficiency, but combustion gets rough at idle.';
+ const c=ivc<35?'Early intake closing: little charge is pushed back at low rpm, so good low-speed torque and high effective compression. Very early closing is the Miller idea.':ivc<=65?'Typical intake closing.':'Late intake closing: the piston pushes some charge back out. At high rpm, air momentum keeps filling the cylinder (power); at part load it cuts pumping loss (Atkinson-style).';
+ const e=evo<30?'Late exhaust opening: the gas expands longer, extracting more work, but the piston has to push harder at high rpm.':evo<=55?'Typical exhaust opening.':'Early exhaust opening: hot gas leaves early, which heats the catalyst fast and helps high-rpm breathing, but wastes expansion work.';
+ const f=v=>(v<0?'−':'')+Math.abs(v).toFixed(0)+'°';
+ return [['ov','Valve overlap',f(ov),'crank degrees with both valves open',o],['in','Intake closes',f(ivc),'after BDC',c],['ex','Exhaust opens',f(evo),'before BDC',e]].map(([cl,t,n,u,p])=>'<div class="fx"><h3>'+t+'</h3><div class="n '+cl+'">'+n+'</div><div class="u">'+u+'</div><p>'+p+'</p></div>').join('')}
+let fr=0,last=performance.now(),lastFx='';
+function ui(){const ns=S.rpm/2,m=md(S.crank);
+ $('crk').textContent='Crank '+Math.round(m)+'° · '+strokeN(m);
+ $('ro').innerHTML=[['in','Intake',S.dnI],['ex','Exhaust',S.dnE]].map(([c,n,dn])=>'<div><b class="'+c+'">'+n+' phaser</b>Sprocket '+ns.toFixed(0)+' rpm<br><span class="mo">Motor '+(ns+dn).toFixed(0)+' rpm ('+(dn>=0?'+':'−')+Math.abs(dn).toFixed(0)+')</span><br>Cam '+(ns+dn/S.ratio).toFixed(1)+' rpm</div>').join('');
+ const ft=fxText();if(ft!==lastFx){$('fx').innerHTML=ft;lastFx=ft}
+ $('rate').textContent='At this ratio and motor speed limit, the fastest phasing is about '+Math.round(12*S.maxOff/S.ratio)+'°CA/s. A 40° change takes about '+Math.round(40/(12*S.maxOff/S.ratio)*1000)+' ms plus settling. Example values, not a real calibration.';
+ const g=GBI[GB.type];$('gbct').textContent='Motor has turned '+(GB.a/360).toFixed(2)+' rev against the sprocket → cam has moved '+(GB.a/g.r).toFixed(1)+'° against the sprocket ('+Math.abs(g.r)+':1 in this drawing'+(g.r<0?', opposite direction)':', same direction)');
+}
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(S.play)step(dt);if(fr%30===0)rc();drawEngine();drawLift();drawTime();drawGB(dt);if(fr%6===0)ui();fr++;requestAnimationFrame(loop)}
+rc();
+if(!S.play){for(let i=0;i<120;i++)step(1/60)}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
