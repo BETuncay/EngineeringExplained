@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UDS 1: ISO-TP and services</title>
+<meta name="claude:search" content="Interactive explainer on UDS diagnostics, part 1 of 2: ISO-TP segmentation (Single, First, Consecutive and Flow Control frames, block size, STmin, CAN FD) and UDS services and sessions (positive response SID + 0x40, negative response 7F, response pending 78, P2, S3 timer, TesterPresent).">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#16191d;--muted:#5b6470;--mut:#5b6470;--line:#e3e6ea;--soft:#f5f6f8;--card:#f5f6f8;--head:#1d2126;--vec:#7b3fe4;--req:#1f6fd1;--pos:#15803d;--neg:#d62839;--wait:#d9711c;--pci:#7b3fe4;--data:#4a525c;--lamp:#c98a00}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+h1,h2,h3{line-height:1.08;margin:0 0 .4em;font-weight:600}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:19px}
+.c-req{color:var(--req);font-weight:600}.c-pos{color:var(--pos);font-weight:600}.c-neg{color:var(--neg);font-weight:600}.c-wait{color:var(--wait);font-weight:600}.c-pci{color:var(--pci);font-weight:600}
+code,.mono{font-family:'IBM Plex Mono',monospace;font-size:.95em}
+header{background:var(--head);color:#eef1f4;padding:30px 0 26px}
+header h1{font-size:clamp(32px,4.6vw,50px);margin-bottom:.25em}
+header p{margin:0 0 10px;color:#b9c0c8}header a{color:#cdb8ff}
+.toc{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px}.toc a{color:#eef1f4}
+.series{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:14px;color:#9aa3ae;margin:0 0 14px}.series a{color:#cdb8ff}.series b{color:#fff;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:13px;color:var(--mut);padding-top:10px;padding-bottom:2px}.legend b{font-weight:600}
+#play{font:600 14px "IBM Plex Sans",sans-serif;border:0;background:var(--ink);color:#fff;border-radius:10px;padding:0 14px;min-height:36px;cursor:pointer}
+.chap{font-size:15px;color:var(--mut);margin:0 0 6px}
+.mem{font-style:italic;color:var(--vec)!important}
+section{padding:44px 0;border-top:1px solid var(--line)}
+.lead{color:#3d444d;max-width:860px;margin:0 0 16px;font-size:17px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;align-items:start}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border-radius:14px;padding:10px}
+canvas{display:block;width:100%}
+.cap{font-size:13px;color:var(--muted);margin:4px 4px 0}
+.ctrls{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px 22px;margin-top:14px}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--muted)}
+.ctl output{font:500 14px 'IBM Plex Mono',monospace;color:var(--ink);white-space:nowrap}
+.ctl{transition:opacity .2s}
+input[type=range]{width:100%;accent-color:var(--vec);height:32px;margin:2px 0}
+input[type=range]:focus-visible,button:focus-visible{outline:3px solid var(--vec);outline-offset:2px}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid #cfd4da;border-radius:9px;overflow:hidden;margin-top:4px}
+.seg button{border:0;border-right:1px solid #e1e4e8;background:#fff;color:var(--ink);padding:7px 11px;font:500 14px 'IBM Plex Sans',sans-serif;cursor:pointer;min-height:36px}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--ink);color:#fff}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 6px}
+.presets button{border:1px solid #cfd4da;background:#fff;border-radius:999px;padding:7px 14px;font:500 14px 'IBM Plex Sans',sans-serif;cursor:pointer;min-height:38px;color:var(--ink)}
+.presets button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pdesc{margin:0 0 12px;color:#3d444d;font-size:15px;min-height:1.5em}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:18px}
+.card{border-radius:12px;padding:12px 14px;background:var(--bg);border:1px solid var(--line)}
+.card .k{font-size:13px;color:var(--muted)}
+.card .v{font:600 clamp(20px,2.4vw,28px)/1.2 'IBM Plex Mono',monospace;margin:2px 0 4px}
+.card .i{font-size:14px;line-height:1.4}
+.explain{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:22px;margin-top:20px}
+@media(max-width:860px){.explain{grid-template-columns:minmax(0,1fr)}}
+ol.how{margin:6px 0;padding-left:22px}ol.how li{margin:4px 0}
+.formula{background:#f1ecfd;border-radius:10px;padding:12px 14px;font:15px/1.75 'IBM Plex Mono',monospace;overflow-x:auto;white-space:nowrap}
+.cheat{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:10px}.cheat>div{background:var(--card);border-radius:12px;padding:14px 16px}.cheat h3{margin:0 0 4px}.cheat p{margin:4px 0 0;font-size:15px}
+</style>
+</head>
+<body>
+<div id="pal" hidden><span data-c="ink" style="color:var(--ink)"></span><span data-c="mut" style="color:var(--mut)"></span><span data-c="req" style="color:var(--req)"></span><span data-c="pos" style="color:var(--pos)"></span><span data-c="neg" style="color:var(--neg)"></span><span data-c="wait" style="color:var(--wait)"></span><span data-c="pci" style="color:var(--pci)"></span><span data-c="data" style="color:var(--data)"></span><span data-c="lamp" style="color:var(--lamp)"></span></div>
+<header><div class="wrap">
+<nav class="series" aria-label="Series"><a href="../index.html">All topics</a> <span>·</span> <b aria-current="page">1 · ISO-TP and services</b> <span>→</span> <a href="02_Fault_Codes_and_Flashing.html">2 · Fault codes and flashing</a></nav>
+<h1>ISO-TP and services</h1>
+<p>Press a preset, watch the bytes.</p>
+<nav class="toc"><a href="#s1">1 · ISO-TP</a><a href="#s2">2 · Services and sessions</a></nav>
+</div></header>
+<div class="wrap legend"><b style="color:var(--req)">blue = tester request</b><b style="color:var(--pos)">green = yes</b><b style="color:var(--neg)">red = no / fault</b><b style="color:var(--wait)">orange = wait</b><b style="color:var(--pci)">violet = protocol bytes</b><button id="play" type="button">Pause</button><div class="seg" id="slow"><button type="button" data-v=".4">0.4×</button><button type="button" data-v="1" class="on">1×</button><button type="button" data-v="3">3×</button></div></div>
+<section id="s1"><div class="wrap">
+<p class="chap">Chapter 1</p>
+<h2>ISO-TP: First, Consecutive and Flow Control frames</h2>
+<p class="lead">A CAN frame holds 8 bytes. ISO-TP splits a longer UDS message into frames, and the receiver reassembles it.</p>
+<div class="pbox"></div>
+<div class="grid2">
+<div class="panel"><canvas class="hero" style="height:340px"></canvas></div>
+<div class="panel"><canvas class="tl" style="height:340px"></canvas><p class="cap">Top: frames on the bus, real time. Bottom: bytes the receiver has reassembled.</p></div>
+</div>
+<div class="cbox"></div>
+<div class="cards"></div>
+<div class="explain">
+<div><ol class="how"><li>≤ 7 bytes: one <b>Single Frame</b>.</li><li>Longer: a <b>First Frame</b> announces the total length.</li><li>The receiver replies with <span class="c-pci">Flow Control</span>: how many frames (BS), how far apart (STmin).</li><li><b>Consecutive Frames</b> count 1…F, 0, 1… so a lost frame shows up as a gap.</li></ol></div>
+<div><div class="formula"><span class="c-pci">0L</span> Single · <span class="c-pci">1L LL</span> First<br><span class="c-pci">2N</span> Consecutive · <span class="c-pci">30 BS ST</span> Flow Control<br>Classic CAN: frames = 1 + ⌈(L − 6) / 7⌉</div></div>
+</div>
+</div></section>
+
+<section id="s2"><div class="wrap">
+<p class="chap">Chapter 2</p>
+<h2>Services and sessions</h2>
+<p class="lead">First byte = service ID. The ECU says <span class="c-pos">yes (SID + 0x40)</span>, <span class="c-neg">no (7F SID NRC)</span> or <span class="c-wait">wait (7F SID 78)</span>.</p>
+<div class="pbox"></div>
+<div class="grid2">
+<div class="panel"><canvas class="hero" style="height:360px"></canvas></div>
+<div class="panel"><canvas class="tl" style="height:360px"></canvas><p class="cap">Requests, responses, the active session and the S3 timer over real time.</p></div>
+</div>
+<div class="cbox"></div>
+<div class="cards"></div>
+<div class="explain">
+<div><ol class="how"><li>The tester sends a request: <span class="c-req">SID + parameters</span>.</li><li>Yes = <span class="c-pos">SID + 0x40</span>; no = <span class="c-neg">7F SID NRC</span>.</li><li>Slow job: <span class="c-wait">7F SID 78</span>, then the real answer later (P2 → P2*).</li><li>Outside Default the session closes after S3 = 5 s of silence. <span class="c-req">3E 80</span> keeps it open without an answer.</li></ol></div>
+<div><div class="formula"><span class="c-pos">yes = SID + 40</span> · <span class="c-neg">no = 7F SID NRC</span><br>10 01 Default · 10 03 Extended · 10 02 Programming<br>P2 = 50 ms · P2* = 5000 ms · S3 = 5 s<br>NRC <span class="c-neg">13</span> length · <span class="c-neg">22</span> conditions · <span class="c-neg">31</span> range<br><span class="c-neg">33</span> locked · <span class="c-neg">35</span> bad key · <span class="c-neg">7F</span> wrong session · <span class="c-wait">78</span> wait</div></div>
+</div>
+</div></section>
+
+<section id="cheat"><div class="wrap"><h2>Cheat sheet</h2><div class="cheat">
+<div><h3>Single Frame</h3><p><code>0L</code>: up to 7 bytes in one frame.</p><p class="mem">Fits? Send it.</p></div>
+<div><h3>First + Consecutive</h3><p><code>1L LL</code> announces the length, then <code>2N</code> with N = 1…F, 0…</p><p class="mem">Announce, then count.</p></div>
+<div><h3>Flow Control</h3><p><code>30 BS ST</code> from the receiver: how many, how fast.</p><p class="mem">The receiver sets the pace.</p></div>
+<div><h3>Yes / no</h3><p>SID + 40 = yes. <code>7F SID NRC</code> = no.</p><p class="mem">Plus 40 is yes.</p></div>
+<div><h3>Wait</h3><p><code>7F SID 78</code>: still working, keep waiting up to P2* = 5 s.</p><p class="mem">78 = hold the line.</p></div>
+<div><h3>Sessions</h3><p><code>10 03</code> opens Extended. Silent for S3 = 5 s → back to Default. <code>3E 80</code> pings.</p><p class="mem">Ping or drop.</p></div>
+</div><p style="margin-top:26px"><a href="02_Fault_Codes_and_Flashing.html" style="color:var(--vec)">Next: fault codes and flashing →</a> &nbsp; <a href="../index.html" style="color:var(--vec)">All topics</a></p></div></section>
+<footer class="wrap" style="padding:18px 20px 40px;font-size:13px;color:var(--mut)">Illustrative values: CAN 500 kbit/s (≈ 0.23 ms per 8-byte frame), CAN FD 2 Mbit/s data phase, 1 ms Flow Control reaction, DID F190 = VIN. Which service needs which session varies by ECU; real ECUs also demand security access (page 2) before writing.</footer>
+<script>
+{
+'use strict';
+const $=s=>document.querySelector(s);
+const FONT="'IBM Plex Sans', system-ui, sans-serif",MONO="'IBM Plex Mono', ui-monospace, monospace";
+const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+const ease=x=>x<.5?2*x*x:1-2*(1-x)*(1-x);
+const C={};document.querySelectorAll('#pal span').forEach(s=>C[s.dataset.c]=getComputedStyle(s).color);
+const hx=b=>(b&255).toString(16).toUpperCase().padStart(2,'0');
+const hexs=a=>a.map(hx).join(' ');
+const fnum=v=>String(+(+v).toPrecision(3));
+const fms=s=>s<1?(s*1000).toFixed(s<.01?2:s<.1?1:0)+' ms':s.toFixed(s<10?2:1)+' s';
+function fit(cv){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1,w=Math.max(1,Math.round(r.width*d)),h=Math.max(1,Math.round(r.height*d));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,r.width,r.height);return{g,w:r.width,h:r.height};}
+function ticks(a,b,n){if(!(b>a))return[a];const s0=(b-a)/n,m=Math.pow(10,Math.floor(Math.log10(s0))),f=s0/m,s=(f<1.5?1:f<3?2:f<7?5:10)*m,o=[];for(let v=Math.ceil(a/s-1e-9)*s;v<=b+1e-9*s;v+=s)o.push(Math.abs(v)<s*1e-6?0:v);return o;}
+function rr(g,x,y,w,h,r){g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h);}
+function wrap(g,text,x,y,mw,lh){const ws=String(text).split(' ');let line='',n=0;for(const wd of ws){const t=line?line+' '+wd:wd;if(g.measureText(t).width>mw&&line){g.fillText(line,x,y+n*lh);n++;line=wd;}else line=t;}if(line){g.fillText(line,x,y+n*lh);n++;}return n*lh;}
+const KC=()=>({req:C.req,pos:C.pos,neg:C.neg,wait:C.wait,pci:C.pci,data:C.data,pad:'#e6e8ec'});
+function cellRow(g,x,y,bytes,kinds,cw,ch,per){per=per||bytes.length;const kc=KC();g.textAlign='center';g.textBaseline='middle';g.font='600 '+Math.max(9,Math.min(14,cw*.42))+'px '+MONO;
+ for(let i=0;i<bytes.length;i++){const r=Math.floor(i/per),c=i%per,cx=x+c*cw,cy=y+r*ch,k=kinds[i]||'data';g.fillStyle=kc[k]||k;rr(g,cx+1,cy+1,cw-2,ch-2,Math.min(5,cw*.15));g.fill();g.fillStyle=k==='pad'?'#8a929c':'#fff';g.fillText(bytes[i]===null?'…':hx(bytes[i]),cx+cw/2,cy+ch/2+.5);}
+ return Math.ceil(bytes.length/per)*ch;}
+function msgKinds(b,kind){return b.map((v,i)=>i===0?kind:(kind==='neg'||kind==='wait')&&i===2?kind:'data');}
+function trunc(b,k,max){if(b.length<=max)return[b,k];return[b.slice(0,max-1).concat([null]),k.slice(0,max-1).concat(['pad'])];}
+function node(g,x,y,w,h,title,sub,hl){g.fillStyle='#fff';g.strokeStyle=hl||'#c3c9d1';g.lineWidth=hl?2.5:1.5;rr(g,x,y,w,h,10);g.fill();g.stroke();g.textAlign='center';g.textBaseline='middle';g.fillStyle=C.ink;g.font='600 14px '+FONT;g.fillText(title,x+w/2,y+h/2-(sub?8:0));
+ if(sub){let fs=12;g.font=fs+'px '+FONT;while(fs>9&&g.measureText(sub).width>w-8){fs--;g.font=fs+'px '+FONT;}g.fillStyle=hl||C.mut;g.fillText(sub,x+w/2,y+h/2+10);}}
+function pill(g,cx,cy,text,col,alpha){g.font='600 12px '+MONO;const tw=g.measureText(text).width+14;g.globalAlpha=alpha??1;g.fillStyle=col;rr(g,cx-tw/2,cy-11,tw,22,11);g.fill();g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(text,cx,cy+.5);g.globalAlpha=1;}
+function label(g,x,y,text,col,font,align){g.font=font||'600 12px '+FONT;g.fillStyle=col||C.mut;g.textAlign=align||'left';g.textBaseline='top';g.fillText(text,x,y);}
+
+function plot(cv,o){
+ const {g,w,h}=fit(cv);
+ const L=44,R=10,T=6,B=o.xlab===false?6:20,pw=w-L-R,ph=h-T-B;
+ const t0=o.t0??0,t1=o.t1,y0=o.y0,y1=o.y1;
+ const X=t=>L+(t-t0)/(t1-t0)*pw,Y=y=>T+(1-(y-y0)/(y1-y0))*ph;
+ if(o.under)o.under(g,X,Y,T,ph);
+ g.font='11px '+FONT;g.lineWidth=1;g.strokeStyle='#eceef1';g.fillStyle='#7d858f';g.textAlign='right';g.textBaseline='middle';
+ for(const v of(o.yticks||ticks(y0,y1,ph<90?2:4))){const y=Y(v);g.beginPath();g.moveTo(L,y);g.lineTo(L+pw,y);g.stroke();g.fillText(o.yfmt?o.yfmt(v):fnum(v),L-5,y);}
+ const xt=ticks(t0,t1,pw<360?4:7);g.textBaseline='top';
+ xt.forEach((v,k)=>{const x=X(v);g.beginPath();g.moveTo(x,T);g.lineTo(x,T+ph);g.stroke();if(o.xlab!==false){const last=k===xt.length-1;g.textAlign=last&&x>L+pw-30?'right':'center';g.fillText(fnum(v)+(last?(o.xu??' s'):''),last&&x>L+pw-30?L+pw:x,T+ph+4);}});
+ if(y0<0&&y1>0){g.strokeStyle='#b9bec6';g.beginPath();g.moveTo(L,Y(0));g.lineTo(L+pw,Y(0));g.stroke();}
+ g.strokeStyle='#d5d9de';g.strokeRect(L+.5,T+.5,pw-1,ph-1);
+ g.save();g.beginPath();g.rect(L,T,pw,ph);g.clip();
+ const dots=[];
+ for(const s of o.series){const t=s.t||o.t,y=s.y,n=Math.min(t.length,y.length);if(!n)continue;
+  let lim=null;if(o.play!=null){const dts=(t[n-1]-t[0])/(n-1);lim=clamp(Math.round((o.play-t[0])/dts),0,n-1);}
+  const path=m=>{g.beginPath();let pv=null;for(let i=0;i<=m;i++){const v=y[i];if(v!==v){pv=null;continue;}const px=X(t[i]),py=Y(v);if(pv===null)g.moveTo(px,py);else{if(s.step)g.lineTo(px,pv);g.lineTo(px,py);}pv=py;}g.stroke();};
+  g.strokeStyle=s.c;g.lineWidth=s.w||2;g.setLineDash(s.dash||[]);g.lineJoin='round';
+  if(lim!=null){g.globalAlpha=.2;path(n-1);g.globalAlpha=1;path(lim);dots.push([t[lim],y[lim],s.c]);}else path(n-1);
+  g.setLineDash([]);}
+ if(o.extra)o.extra(g,X,Y,T,ph);
+ if(o.play!=null){const x=X(o.play);g.strokeStyle='rgba(31,35,40,.3)';g.lineWidth=1;g.beginPath();g.moveTo(x,T);g.lineTo(x,T+ph);g.stroke();}
+ for(const [dx,dv,dc] of dots){if(dv!==dv)continue;g.fillStyle=dc;g.beginPath();g.arc(X(dx),Y(clamp(dv,y0,y1)),3.6,0,7);g.fill();}
+ g.restore();
+ g.font='600 12px '+FONT;g.textBaseline='top';g.textAlign='left';let lx=L+6;
+ for(const l of(o.labels||[])){const tw=g.measureText(l[0]).width;if(lx+tw>L+pw)break;g.fillStyle='rgba(255,255,255,.88)';g.fillRect(lx-3,T+2,tw+6,16);g.fillStyle=l[1];g.fillText(l[0],lx,T+4);lx+=tw+12;}
+ return{X,Y,L,T,pw,ph};
+}
+
+let clock=0;
+const W=[];
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.target._w)e.target._w.visible=e.isIntersecting;}),{rootMargin:'150px'});
+function widget(w){W.push(w);w.visible=false;w.t0=0;w.el._w=w;io.observe(w.el);w.compute();}
+function ui(w,k,fromInput){const u=w.ui[k],v=w.p[k];if(u.seg){u.seg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===String(v)));return;}
+ if(!fromInput)u.inp.value=u.d.log?1000*Math.log(v/u.d.min)/Math.log(u.d.max/u.d.min):v;u.out.textContent=u.d.fmt?u.d.fmt(v):String(v);}
+function controls(host,w,defs){const box=document.createElement('div');box.className='ctrls';host.appendChild(box);w.p=w.p||{};w.ui=w.ui||{};
+ for(const d of defs){const c=document.createElement('div');c.className='ctl';w.p[d.k]=d.v;
+  if(d.seg){c.innerHTML='<label><span></span></label><div class="seg"></div>';c.querySelector('span').textContent=d.label;const sg=c.querySelector('.seg');
+   for(const [v,t] of d.seg){const b=document.createElement('button');b.type='button';b.textContent=t;b.dataset.v=v;b.onclick=()=>{w.p[d.k]=v;ui(w,d.k);w.compute();w.t0=clock;};sg.appendChild(b);}
+   w.ui[d.k]={seg:sg,d,box:c};}
+  else{c.innerHTML='<label><span></span><output></output></label><input type="range">';c.querySelector('span').textContent=d.label;const inp=c.querySelector('input');
+   if(d.log){inp.min=0;inp.max=1000;inp.step=1;}else{inp.min=d.min;inp.max=d.max;inp.step=d.step;}
+   inp.setAttribute('aria-label',d.label);
+   inp.oninput=()=>{w.p[d.k]=d.log?d.min*Math.pow(d.max/d.min,inp.value/1000):+inp.value;ui(w,d.k,true);w.compute();};
+   w.ui[d.k]={inp,out:c.querySelector('output'),d,box:c};}
+  box.appendChild(c);ui(w,d.k);}
+ w.set=vals=>{Object.assign(w.p,vals);for(const k in w.ui)ui(w,k);w.compute();w.t0=clock;};}
+function presets(host,w,list){const bar=document.createElement('div');bar.className='presets';const desc=document.createElement('p');desc.className='pdesc';host.appendChild(bar);host.appendChild(desc);
+ list.forEach((p,j)=>{const b=document.createElement('button');b.type='button';b.textContent=p[0];if(!j)b.classList.add('on');b.onclick=()=>{bar.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');desc.textContent=p[2];w.set(p[1]);};bar.appendChild(b);});
+ desc.textContent=list[0][2];w.set(list[0][1]);}
+function cards(host,n){const out=[];for(let i=0;i<n;i++){const c=document.createElement('div');c.className='card';c.innerHTML='<div class="k"></div><div class="v"></div><div class="i"></div>';host.appendChild(c);out.push(c);}return out;}
+function sc(c,k,v,i,col){c.children[0].textContent=k;c.children[1].textContent=v;c.children[1].style.color=col||'';c.children[2].textContent=i;}
+const fade=(w,k,on)=>{w.ui[k].box.style.opacity=on?1:.38;};
+
+// ---------- Chapter 1: ISO-TP ----------
+{const root=$('#s1'),w={el:root,T:5};
+const hero=root.querySelector('.hero'),tl=root.querySelector('.tl');
+controls(root.querySelector('.cbox'),w,[
+ {k:'L',label:'Message length',min:1,max:300,step:1,v:20,fmt:v=>v+' bytes'},
+ {k:'dl',label:'CAN frame',seg:[['8','Classic · 8 bytes'],['64','CAN FD · 64 bytes']],v:'8'},
+ {k:'bs',label:'Block size BS',min:0,max:16,step:1,v:0,fmt:v=>v?v+' frames':'0 = all at once'},
+ {k:'st',label:'STmin (gap between CFs)',min:0,max:20,step:1,v:0,fmt:v=>v+' ms'},
+ {k:'snd',label:'Sender',seg:[['ecu','ECU → tester'],['tester','Tester → ECU']],v:'ecu'}]);
+const cs=cards(root.querySelector('.cards'),3);
+const NAME='TLE9893DEMO000001';
+function payload(L,snd){let b;if(snd==='tester')b=L<=3?[0x22,0xF1,0x90]:[0x36,0x01];else b=[0x62,0xF1,0x90];
+ let i=0;while(b.length<L){b.push(snd==='ecu'?NAME.charCodeAt(i%17):(i*29+7)&255);i++;}return b.slice(0,L);}
+w.compute=function(){const P=w.p,L=P.L,N=+P.dl,bytes=payload(L,P.snd),fr=[],tf=N===8?.23:.33;let t=0,got=0;
+ const dlc=n=>N===8?8:[8,12,16,20,24,32,48,64].find(x=>x>=n);
+ const add=(from,type,pci,data,info)=>{const b=pci.concat(data),k=pci.map(()=>'pci').concat(data.map(()=>'data'));const n=dlc(b.length);while(b.length<n){b.push(0xCC);k.push('pad');}got+=data.length;fr.push({from,type,b,k,ts:t,te:t+tf,info,got});t+=tf;};
+ if(L<=7)add('s','SF',[L],bytes,'Single Frame: PCI 0'+L+' = '+L+' bytes, nothing more to come.');
+ else if(N===64&&L<=62)add('s','SF',[0,L],bytes,'Single Frame (CAN FD): 00, then length '+hx(L)+' = '+L+' bytes.');
+ else{const ffd=N-2,cfd=N-1;add('s','FF',[0x10|(L>>8),L&255],bytes.slice(0,ffd),'First Frame: 1 + length '+L.toString(16).toUpperCase().padStart(3,'0')+' = '+L+' bytes. The receiver must answer.');
+  let off=ffd,sn=1;
+  while(off<L){t+=1.0;add('r','FC',[0x30,P.bs,P.st],[],'Flow Control: 30 = go on, BS '+P.bs+(P.bs?' frames, then ask again':' = send everything')+', STmin '+P.st+' ms.');t+=.2;
+   let k=0;while(off<L&&(P.bs===0||k<P.bs)){if(k)t+=P.st;const s=sn&15;add('s','CF',[0x20|s],bytes.slice(off,off+cfd),'Consecutive Frame, sequence number '+s.toString(16).toUpperCase()+(sn>15?' (counts F → 0 → 1 …)':'')+'.');off+=cfd;sn++;k++;}}}
+ const n=fr.length,nFC=fr.filter(f=>f.type==='FC').length,nD=n-nFC,tot=fr[n-1].te,bus=fr.reduce((s,f)=>s+f.b.length,0);
+ w.d={fr,n,tot,L,D:Math.max(.22,Math.min(.8,14/n))};w.T=n*w.d.D+.3;
+ sc(cs[0],'Frames on the bus',nD+(nFC?' + '+nFC+' FC':''),nFC?(nD-1)+' Consecutive Frames after the First Frame.':'Fits in one frame: no handshake.',C.pci);
+ sc(cs[1],'Transfer time',tot.toFixed(tot<10?2:1)+' ms',P.st>0&&nD>3?'Mostly STmin gaps that the receiver asked for.':nFC?'Frames back to back, plus Flow Control round trips.':'One frame at bus speed.',C.ink);
+ sc(cs[2],'Payload share',Math.round(100*L/bus)+' %','The rest is header bytes, padding and Flow Control.',C.data);};
+w.draw=function(tp){const d=w.d,P=w.p,n=d.n,k=Math.min(n-1,Math.floor(tp/d.D)),f=clamp((tp-k*d.D)/d.D,0,1),m=clamp(f/.6,0,1),e=d.fr[k],sEcu=P.snd==='ecu';
+ const left=fe=>(fe.from==='s')!==sEcu;
+ const got=m>=1?e.got:(k?d.fr[k-1].got:0);
+ {const {g,w:Wd,h:H}=fit(hero);
+  label(g,8,6,'Frame '+(k+1)+' of '+n+' · '+(e.type==='CF'?'CF '+(e.b[0]&15).toString(16).toUpperCase():e.type),C.ink,'600 14px '+FONT);
+  const per=e.b.length<=8?8:16,cw=Math.min(44,(Wd-16)/per),ch=e.b.length<=8?Math.min(40,cw):cw*1.05,rows=Math.ceil(e.b.length/per);
+  cellRow(g,(Wd-per*cw)/2,30,e.b,e.k,cw,ch,per);
+  let y=30+rows*ch+8;g.font='13px '+FONT;g.fillStyle=C.mut;g.textAlign='left';g.textBaseline='top';y+=wrap(g,e.info,8,y,Wd-16,17);
+  const nw=Math.min(104,Wd*.26),nh=50,ny=Math.max(y+14,H-118),xl=6,xr=Wd-6-nw;
+  node(g,xl,ny,nw,nh,'Tester',sEcu?'receiver':'sender');node(g,xr,ny,nw,nh,'ECU',sEcu?'sender':'receiver');
+  const by=ny+nh/2;g.strokeStyle='#9aa1aa';g.lineWidth=3;g.beginPath();g.moveTo(xl+nw,by);g.lineTo(xr,by);g.stroke();
+  label(g,Wd/2,by+6,'CAN bus',C.mut,'11px '+FONT,'center');
+  const x0=left(e)?xl+nw+24:xr-24,x1=left(e)?xr-24:xl+nw+24;
+  pill(g,x0+(x1-x0)*ease(m),by-16,e.type==='CF'?'CF '+(e.b[0]&15).toString(16).toUpperCase():e.type,e.type==='FC'?C.pci:C.data,m>=1?.45:1);
+  const bw=Wd-16,yb=ny+nh+18;label(g,8,yb,'Reassembled at the '+(sEcu?'tester':'ECU')+': '+got+' / '+d.L+' bytes',got===d.L?C.pos:C.ink,'600 13px '+FONT);
+  g.fillStyle='#e6e8ec';rr(g,8,yb+20,bw,12,6);g.fill();if(got){g.fillStyle=got===d.L?C.pos:C.data;rr(g,8,yb+20,bw*got/d.L,12,6);g.fill();}}
+ {const {g,w:Wd,h:H}=fit(tl);const L0=56,R0=12,pw=Wd-L0-R0,T0=d.tot*1.03,X=t=>L0+t/T0*pw,lane={l:22,r:62},lh=24;
+  label(g,6,lane.l+4,'Tester',C.ink);label(g,6,lane.r+4,'ECU',C.ink);
+  for(const y of[lane.l,lane.r]){g.fillStyle='#fff';g.fillRect(L0,y,pw,lh);}
+  d.fr.forEach((fe,i)=>{const y=left(fe)?lane.l:lane.r,x=X(fe.ts),ww=Math.max(2.5,X(fe.te)-x);g.globalAlpha=i<k||(i===k&&m>0)?1:.22;g.fillStyle=fe.type==='FC'?C.pci:C.data;g.fillRect(x,y+3,ww,lh-6);g.globalAlpha=1;
+   if(i===k){g.strokeStyle=C.ink;g.lineWidth=2;g.strokeRect(x-2,y+1,ww+4,lh-2);}});
+  const ex=X(e.ts+(e.te-e.ts)*m);
+  // staircase
+  const top=112,bot=H-24,Y=v=>bot-(v/d.L)*(bot-top);
+  g.strokeStyle='#eceef1';g.lineWidth=1;g.font='11px '+FONT;g.fillStyle='#7d858f';g.textAlign='right';g.textBaseline='middle';
+  for(const v of ticks(0,d.L,3)){g.beginPath();g.moveTo(L0,Y(v));g.lineTo(L0+pw,Y(v));g.stroke();g.fillText(v,L0-5,Y(v));}
+  g.textAlign='center';g.textBaseline='top';const xt=ticks(0,T0,pw<360?4:6);xt.forEach((v,j)=>{const x=X(v);g.strokeStyle='#eceef1';g.beginPath();g.moveTo(x,lane.l);g.lineTo(x,bot);g.stroke();g.fillText(fnum(v)+(j===xt.length-1?' ms':''),x,bot+5);});
+  g.strokeStyle='#d5d9de';g.strokeRect(L0+.5,top+.5,pw-1,bot-top-1);
+  label(g,L0+6,top+4,'bytes reassembled',C.data);
+  const stair=(upto,alpha)=>{g.globalAlpha=alpha;g.strokeStyle=C.data;g.lineWidth=2;g.beginPath();g.moveTo(X(0),Y(0));let pv=0;for(let i=0;i<=upto;i++){const fe=d.fr[i];g.lineTo(X(fe.te),Y(pv));g.lineTo(X(fe.te),Y(fe.got));pv=fe.got;}g.stroke();g.globalAlpha=1;};
+  stair(n-1,.2);if(m>=1)stair(k,1);else if(k)stair(k-1,1);
+  g.strokeStyle='rgba(31,35,40,.35)';g.lineWidth=1;g.beginPath();g.moveTo(ex,lane.l-4);g.lineTo(ex,bot);g.stroke();}};
+widget(w);
+presets(root.querySelector('.pbox'),w,[
+ ['VIN, 20 bytes',{L:20,dl:'8',bs:0,st:0,snd:'ecu'},'Answer 62 F1 90 + 17 VIN characters: First Frame, one Flow Control, two Consecutive Frames.'],
+ ['Short request',{L:3,dl:'8',bs:0,st:0,snd:'tester'},'22 F1 90 fits in one frame: Single Frame, no Flow Control.'],
+ ['Slow receiver',{L:60,dl:'8',bs:4,st:10,snd:'ecu'},'The receiver asks for 4 frames at a time, 10 ms apart. Flow Control repeats after every block.'],
+ ['CAN FD',{L:300,dl:'64',bs:0,st:0,snd:'tester'},'64-byte frames: 300 bytes need 5 frames instead of 43.']]);
+}
+
+// ---------- Chapter 2: services and sessions ----------
+{const root=$('#s2'),w={el:root,T:8};
+const hero=root.querySelector('.hero'),tl=root.querySelector('.tl');
+controls(root.querySelector('.cbox'),w,[
+ {k:'ses',label:'First switch to session',seg:[['01','Default (stay)'],['03','Extended'],['02','Programming']],v:'03'},
+ {k:'svc',label:'Then send',seg:[['22','22 Read'],['2E','2E Write'],['31','31 Erase'],['11','11 Reset']],v:'2E'},
+ {k:'idle',label:'Silence before the service',min:0,max:8,step:.5,v:1,fmt:v=>v+' s'},
+ {k:'tp',label:'TesterPresent 3E 80',seg:[['off','Off'],['on','Every 2 s']],v:'off'},
+ {k:'proc',label:'ECU needs',min:.01,max:8,log:true,v:.02,fmt:v=>v<1?(v*1000).toFixed(0)+' ms':v.toFixed(1)+' s'}]);
+const cs=cards(root.querySelector('.cards'),3);
+const SES={'01':'Default','03':'Extended','02':'Programming'};
+const NEED={'22':null,'2E':'03','31':'02','11':null};
+const REQ={'22':[0x22,0xF1,0x90],'2E':[0x2E,0xF1,0x8C,0x12,0x34],'31':[0x31,0x01,0xFF,0x00],'11':[0x11,0x01]};
+const POS={'22':[0x62,0xF1,0x90,0x54,0x4C,0x45,0x39,0x38,0x39,0x33,0x44,0x45,0x4D,0x4F],'2E':[0x6E,0xF1,0x8C],'31':[0x71,0x01,0xFF,0x00],'11':[0x51,0x01]};
+const WHAT={'22':'read DID F190 (VIN)','2E':'write DID F18C (serial no.)','31':'start routine FF00 (erase)','11':'hard reset'};
+const NRC={0x7F:'not in this session',0x78:'busy, wait',0x33:'security locked',0x22:'conditions not correct',0x31:'out of range',0x13:'wrong length'};
+const S3=5,P2=.05,FLY=.4;
+w.compute=function(){const P=w.p,ev=[],ses=[[0,'01']],resets=[];let cur='01',last=-1e9,busyTo=-1e9,s3drop=null;const sid=parseInt(P.svc,16);
+ const ts=(P.ses!=='01'?.36:.3)+P.idle;
+ const reqs=[];if(P.ses!=='01')reqs.push({t:.3,ty:'ses'});reqs.push({t:ts,ty:'svc'});
+ const Tend=ts+Math.max(P.proc,.05)+3.5;
+ if(P.tp==='on')for(let x=2.3;x<Tend-.2;x+=2)reqs.push({t:x,ty:'tp'});
+ reqs.sort((a,b)=>a.t-b.t);
+ const chk=x=>{const ref=Math.max(last,busyTo);if(cur!=='01'&&x-ref>=S3){cur='01';ses.push([ref+S3,'01']);s3drop=ref+S3;}};
+ let tf=ts,ok=false,n78=0,rsp=null,busy=null;
+ for(const r of reqs){chk(r.t);
+  if(r.ty==='ses'){const s=parseInt(P.ses,16);ev.push({t:r.t,dir:'req',b:[0x10,s],kind:'req'});ev.push({t:r.t+.03,dir:'rsp',b:[0x50,s,0x00,0x32,0x01,0xF4],kind:'pos'});cur=P.ses;ses.push([r.t+.03,cur]);last=r.t+.03;resets.push(last);}
+  else if(r.ty==='tp'){ev.push({t:r.t,dir:'req',b:[0x3E,0x80],kind:'req',tp:1});last=Math.max(last,r.t);resets.push(r.t);}
+  else{ev.push({t:r.t,dir:'req',b:REQ[P.svc],kind:'req'});last=r.t;resets.push(r.t);
+   if(NEED[P.svc]&&NEED[P.svc]!==cur){tf=r.t+.02;rsp={b:[0x7F,sid,0x7F],kind:'neg'};}
+   else{tf=r.t+P.proc;ok=true;if(P.proc>P2)for(let x=r.t+.04;x<tf-.1;x+=2){ev.push({t:x,dir:'rsp',b:[0x7F,sid,0x78],kind:'wait'});n78++;}
+    rsp={b:POS[P.svc],kind:'pos'};busyTo=tf;busy=[r.t,tf];if(P.svc==='11'){cur='01';ses.push([tf+.25,'01']);}}
+   ev.push({t:tf,dir:'rsp',b:rsp.b,kind:rsp.kind});last=Math.max(last,tf);resets.push(tf);}}
+ const T=Math.max(tf,ts)+3.2;chk(T);
+ ev.sort((a,b)=>a.t-b.t);ses.sort((a,b)=>a[0]-b[0]);resets.sort((a,b)=>a-b);
+ const sesAt=t=>{let s='01';for(const [a,b] of ses)if(a<=t)s=b;return s;};
+ const s3=t=>{if(sesAt(t)==='01')return NaN;if(busy&&t>=busy[0]&&t<=busy[1])return 0;let r=-1e9;for(const x of resets)if(x<=t)r=x;return Math.min(S3,t-r);};
+ const st=[],sy=[];for(let t=0;t<=T;t+=.02){st.push(t);sy.push(s3(t));}
+ w.d={ev,ses,T,ts,tf,sesAt,s3,st,sy,end:cur};w.T=T;
+ const cs0=rsp.kind==='neg';
+ sc(cs[0],'Service answer',hexs(rsp.b.slice(0,3))+(rsp.b.length>3?' …':''),cs0?'No: NRC 7F, '+WHAT[P.svc]+' is not allowed in '+SES[sesAt(ts)]+'.':hx(sid)+' + 40 = '+hx(sid+0x40)+': yes, '+WHAT[P.svc]+'.',cs0?C.neg:C.pos);
+ sc(cs[1],'Response time',fms(tf-ts),cs0?'Refused at once.':n78?n78+' × "7F '+hx(sid)+' 78" kept the tester waiting.':'Under P2 = 50 ms: plain answer.',n78?C.wait:C.ink);
+ sc(cs[2],'Session at the end',SES[cur],s3drop!=null?'S3 ran out at '+s3drop.toFixed(1)+' s: back to Default.':P.svc==='11'&&ok?'A reset always restarts in Default.':cur!=='01'&&P.tp==='on'?'TesterPresent keeps it open.':cur==='01'?'Default needs no keep-alive.':'Still open, S3 is counting.',C.pci);};
+const meaning=e=>{const b=e.b;if(e.kind==='neg')return'7F = no · service '+hx(b[1])+' · NRC '+hx(b[2])+' = '+(NRC[b[2]]||'');if(e.kind==='wait')return'7F '+hx(b[1])+' 78 = busy, wait (up to P2* = 5 s)';
+ if(e.dir==='req')return e.tp?'TesterPresent, 80 = no answer needed':b[0]===0x10?'DiagnosticSessionControl → '+SES[hx(b[1])]:{0x22:'ReadDataByIdentifier F190',0x2E:'WriteDataByIdentifier F18C',0x31:'RoutineControl start FF00',0x11:'ECUReset, hard'}[b[0]]||'';
+ if(b[0]===0x50)return'50 = 10 + 40: yes · '+SES[hx(b[1])]+' · P2 50 ms · P2* 5000 ms';return hx(b[0])+' = '+hx(b[0]-0x40)+' + 40: yes';};
+const SC={'01':'#e9ebee','03':'rgba(123,63,228,.22)','02':'rgba(217,113,28,.28)'};
+w.draw=function(tp){const d=w.d;
+ {const {g,w:Wd,h:H}=fit(hero);const nw=Math.min(110,Wd*.28),nh=56,ny=8,xl=6,xr=Wd-6-nw,cur=d.sesAt(tp);
+  node(g,xl,ny,nw,nh,'Tester','');node(g,xr,ny,nw,nh,'ECU',SES[cur]+' session',C.pci);
+  g.strokeStyle='#d5d9de';g.lineWidth=1;g.setLineDash([4,4]);g.beginPath();g.moveTo(xl+nw,ny+16);g.lineTo(xr,ny+16);g.moveTo(xl+nw,ny+40);g.lineTo(xr,ny+40);g.stroke();g.setLineDash([]);
+  let lr=null,lp=null;
+  for(const e of d.ev){if(e.t>tp)break;if(e.dir==='req')lr=e;else lp=e;const m=(tp-e.t)/FLY;if(m<1){const a=e.dir==='req'?xl+nw+30:xr-30,b=e.dir==='req'?xr-30:xl+nw+30;pill(g,a+(b-a)*ease(m),e.dir==='req'?ny+16:ny+40,hexs(e.b.slice(0,3)),KC()[e.kind]);}}
+  const cw=Math.min(34,(Wd-16)/10),ch=Math.min(30,cw);let y=ny+nh+14;
+  const show=(e,title)=>{label(g,8,y,title,C.ink,'600 13px '+FONT);y+=20;if(!e){label(g,8,y,'—',C.mut);y+=ch+24;return;}
+   const [b,k]=trunc(e.b,msgKinds(e.b,e.kind),10);cellRow(g,8,y,b,k,cw,ch);y+=ch+4;g.font='13px '+FONT;g.fillStyle=KC()[e.kind]===C.req?C.mut:KC()[e.kind];g.textAlign='left';g.textBaseline='top';y+=wrap(g,meaning(e),8,y,Wd-16,16)+10;};
+  show(lr,'Last request');show(lp,'Last response');
+  y=Math.max(y,H-74);const pwid=(Wd-16-12)/3;
+  ['01','03','02'].forEach((s,i)=>{const x=8+i*(pwid+6);g.fillStyle=s===cur?C.pci:'#fff';g.strokeStyle=s===cur?C.pci:'#cfd4da';g.lineWidth=1.5;rr(g,x,y,pwid,26,13);g.fill();g.stroke();label(g,x+pwid/2,y+5,SES[s],s===cur?'#fff':C.mut,'600 13px '+FONT,'center');});
+  y+=36;const v=d.s3(tp),bw=Wd-16;label(g,8,y,v===v?'S3 timer '+v.toFixed(1)+' / 5 s':'S3 timer: not needed in Default',v>4?C.neg:C.ink,'600 13px '+FONT);
+  g.fillStyle='#e6e8ec';rr(g,8,y+20,bw,10,5);g.fill();if(v===v&&v>0){g.fillStyle=v>4?C.neg:C.pci;rr(g,8,y+20,bw*v/5,10,5);g.fill();}}
+ {const {g,w:Wd,h:H}=fit(tl);const L0=62,R0=12,pw=Wd-L0-R0,X=t=>L0+t/d.T*pw,rows={req:30,rsp:92},sy=142;
+  label(g,6,rows.req-6,'Tester',C.ink);label(g,6,rows.rsp-6,'ECU',C.ink);label(g,6,sy+3,'Session',C.ink);
+  g.strokeStyle='#c9ced6';g.lineWidth=1;g.beginPath();g.moveTo(L0,rows.req);g.lineTo(L0+pw,rows.req);g.moveTo(L0,rows.rsp);g.lineTo(L0+pw,rows.rsp);g.stroke();
+  const ends={req:[-1e9,-1e9],rsp:[-1e9,-1e9]};g.font='600 11px '+MONO;
+  for(const e of d.ev){const x=X(e.t),txt=hexs(e.b.slice(0,e.kind==='neg'||e.kind==='wait'?3:2)),tw=g.measureText(txt).width+8;const en=ends[e.dir];let lv=x-tw/2>en[0]+2?0:x-tw/2>en[1]+2?1:0;en[lv]=x+tw/2;
+   const yb=rows[e.dir]-22-lv*22;g.globalAlpha=e.t<=tp?1:.25;g.strokeStyle=KC()[e.kind];g.beginPath();g.moveTo(x,yb+18);g.lineTo(x,rows[e.dir]+(e.dir==='req'?6:-0));g.stroke();
+   g.fillStyle=KC()[e.kind];rr(g,x-tw/2,yb,tw,18,5);g.fill();g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,x,yb+9.5);g.globalAlpha=1;}
+  for(let i=0;i<d.ses.length;i++){const a=d.ses[i][0],b=i+1<d.ses.length?d.ses[i+1][0]:d.T,s=d.ses[i][1];if(b<=a)continue;g.fillStyle=SC[s];g.fillRect(X(a),sy,X(b)-X(a),22);if(X(b)-X(a)>60)label(g,X(a)+5,sy+4,SES[s],s==='01'?C.mut:C.ink,'600 12px '+FONT);}
+  const top=sy+40,bot=H-22,Y=v=>bot-v/5.5*(bot-top);
+  g.strokeStyle='#eceef1';g.lineWidth=1;g.font='11px '+FONT;g.fillStyle='#7d858f';g.textAlign='right';g.textBaseline='middle';
+  for(const v of[0,5]){g.beginPath();g.moveTo(L0,Y(v));g.lineTo(L0+pw,Y(v));g.stroke();g.fillText(v+' s',L0-5,Y(v));}
+  g.textAlign='center';g.textBaseline='top';const xt=ticks(0,d.T,pw<360?4:7);xt.forEach((v,j)=>{const x=X(v);g.beginPath();g.moveTo(x,top);g.lineTo(x,bot);g.stroke();g.fillText(fnum(v)+(j===xt.length-1?' s':''),x,bot+5);});
+  g.strokeStyle=C.neg;g.setLineDash([4,3]);g.beginPath();g.moveTo(L0,Y(5));g.lineTo(L0+pw,Y(5));g.stroke();g.setLineDash([]);
+  g.strokeStyle='#d5d9de';g.strokeRect(L0+.5,top+.5,pw-1,bot-top-1);
+  label(g,L0+6,top+4,'S3 timer',C.pci);label(g,L0+pw-6,Y(5)-15,'S3 = 5 s → Default',C.neg,'600 11px '+FONT,'right');
+  const line=(upto,al)=>{g.globalAlpha=al;g.strokeStyle=C.pci;g.lineWidth=2;g.beginPath();let pen=false;for(let i=0;i<d.st.length&&d.st[i]<=upto;i++){const v=d.sy[i];if(v!==v){pen=false;continue;}const x=X(d.st[i]),y=Y(v);if(!pen){g.moveTo(x,y);pen=true;}else g.lineTo(x,y);}g.stroke();g.globalAlpha=1;};
+  line(d.T,.2);line(tp,1);
+  const px=X(tp);g.strokeStyle='rgba(31,35,40,.35)';g.lineWidth=1;g.beginPath();g.moveTo(px,4);g.lineTo(px,bot);g.stroke();
+ }};
+widget(w);
+presets(root.querySelector('.pbox'),w,[
+ ['Yes',{ses:'01',svc:'22',idle:.5,tp:'off',proc:.02},'22 F1 90 in the Default session: answer 62 = 22 + 40.'],
+ ['No: wrong session',{ses:'01',svc:'2E',idle:.5,tp:'off',proc:.02},'Writing needs the Extended session: 7F 2E 7F, "not in this session".'],
+ ['Session, then write',{ses:'03',svc:'2E',idle:1,tp:'off',proc:.02},'10 03 opens Extended, then 2E is accepted: 6E.'],
+ ['Wait: 78',{ses:'02',svc:'31',idle:.5,tp:'off',proc:4.5},'Erasing takes 4.5 s. The ECU sends 7F 31 78 every 2 s so the tester keeps waiting, then 71.'],
+ ['S3 timeout',{ses:'03',svc:'2E',idle:6,tp:'off',proc:.02},'6 s of silence: after S3 = 5 s the ECU falls back to Default and refuses the write.'],
+ ['TesterPresent',{ses:'03',svc:'2E',idle:6,tp:'on',proc:.02},'3E 80 every 2 s restarts S3. 80 = no answer needed, so the bus stays quiet.']]);
+}
+
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let playing=!reduce,speed=1,last=performance.now();
+$('#play').textContent=playing?'Pause':'Play';
+$('#play').onclick=()=>{playing=!playing;$('#play').textContent=playing?'Pause':'Play';};
+document.querySelectorAll('#slow button').forEach(b=>b.onclick=()=>{speed=+b.dataset.v;document.querySelectorAll('#slow button').forEach(x=>x.classList.toggle('on',x===b));});
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(playing)clock+=dt*speed;
+ for(const w of W){if(!w.visible)continue;let tp;if(!playing&&clock===0)tp=w.T;else{const per=w.T+1.2;tp=Math.min(Math.max(0,clock-w.t0)%per,w.T);}try{w.draw(tp);}catch(e){console.error(e);}}
+ requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+
+}
+</script>
+</body>
+</html>

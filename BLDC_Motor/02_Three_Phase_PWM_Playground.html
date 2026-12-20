@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three-phase PWM playground</title>
+<meta name="claude:search" content="Interactive space-vector PWM playground. Drag and stretch the PWM pulses of three inverter legs over one switching period and watch the resulting voltage space vector on a hexagon of the eight switch states, or set a target arrow and compare sine PWM with SVPWM duty cycles. Shows how switch states are averaged into a continuous voltage arrow, and how pulse placement changes ripple but not the average.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111418);--ink:light-dark(#16191d,#e8ebef);--mut:light-dark(#5b6470,#9aa3ae);--line:light-dark(#e3e6ea,#2a2f36);--card:light-dark(#f5f6f8,#1a1e24);--head:#1d2126;--A:light-dark(#d62839,#ff5d6c);--B:light-dark(#1f6fd1,#5ea4ff);--C:light-dark(#b97f00,#f2b632);--vec:light-dark(#7b3fe4,#b08cff);--tq:light-dark(#0b7d64,#3dd0a5);--bad:light-dark(#c2185b,#ff6b9e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0 0 .4em;font-weight:600}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:19px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}section{padding:40px 0;border-top:1px solid var(--line)}
+.a{color:var(--A);font-weight:600}.b{color:var(--B);font-weight:600}.c{color:var(--C);font-weight:600}.v{color:var(--vec);font-weight:600}.vo{color:var(--ink);font-weight:700}.t{color:var(--tq);font-weight:600}
+.m{color:var(--mut)}canvas{display:block;width:100%}p{max-width:72ch}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--head);color:#eef1f4;padding:30px 0 26px}
+header h1{margin-top:0;font-size:clamp(32px,4.6vw,50px);margin-bottom:.25em}header p{margin:0 0 8px;color:#b9c0c8}header a{color:#cdb8ff}
+.series{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:14px;color:#9aa3ae;margin:0 0 14px}.series a{color:#cdb8ff}.series b{color:#fff;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mut);padding-top:10px;padding-bottom:2px}.legend b{font-weight:600}
+</style>
+<header><div class="wrap">
+<nav class="series" aria-label="Series"><a href="../index.html">All topics</a> <span>·</span> <a href="01_BLDC_Basics.html">1 · BLDC basics</a> <span>→</span> <b aria-current="page">2 · Three-phase PWM playground</b> <span>→</span> <a href="03_Six_Step_vs_FOC.html">3 · Six-step vs FOC</a></nav>
+<h1>Three-phase PWM playground</h1>
+<p>Drag the pulses to move them, drag their edges to stretch them, and watch which voltage arrow the motor feels. Or set the arrow yourself and see which duties sine PWM and SVPWM choose.</p>
+</div></header>
+<div class="wrap legend"><span>Colours on all three pages:</span><b style="color:var(--vec)">violet = current</b><b style="color:var(--ink)">black = voltage</b><b style="color:light-dark(#c2410c,#ff8a4c)">orange = back-EMF</b><b style="color:var(--tq)">green = torque</b><span><b style="color:var(--A)">A</b> <b style="color:var(--B)">B</b> <b style="color:var(--C)">C</b> = the three phases</span></div>
+
+<style>
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--vec);outline-offset:2px}button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px;flex-wrap:wrap}.seg button{border:0}
+.hero{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:24px;align-items:start;padding:18px 0 6px}
+.panel{background:var(--card);border-radius:14px;padding:12px}.cap{font-size:14px;color:var(--mut);margin:8px 4px 0}
+#bars{height:300px;touch-action:pan-y;cursor:grab}#hex{aspect-ratio:1}#inv{aspect-ratio:200/112}#wave{height:180px}#waveP[hidden]{display:none}
+.ctl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 22px;margin-top:12px}
+label.sl{display:block;font-size:14px;color:var(--mut)}label.sl b{color:var(--ink);font-weight:600}label.sl output{float:right;font-family:"IBM Plex Mono",monospace;color:var(--ink)}
+label.sl[hidden],.ctl[hidden]{display:none}
+input[type=range]{width:100%;height:44px;accent-color:var(--vec);margin:0}
+.lbl{font-size:14px;color:var(--mut);margin-right:4px}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}#hex{max-width:460px;margin:0 auto}}
+@media(max-width:560px){.ctl{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="wrap">
+<div class="row" style="padding-top:22px;gap:14px">
+  <div><span class="lbl">I set</span><span class="seg" role="group" aria-label="What you control"><button id="mDuty" aria-pressed="true">the three duties</button><button id="mTgt" aria-pressed="false">the arrow</button></span></div>
+  <div><span class="lbl">Pulse placement</span><span class="seg" role="group" aria-label="Pulse placement"><button data-pat="edge" aria-pressed="false">Edge-aligned</button><button data-pat="center" aria-pressed="true">Center-aligned</button><button data-pat="free" aria-pressed="false">Free (drag)</button></span></div>
+</div>
+<div class="hero">
+  <div>
+    <div class="panel"><canvas id="bars" aria-label="PWM pulses of legs A, B and C over one period, and the resulting switch states"></canvas>
+      <p class="cap">One PWM period (for example 50 µs). A coloured block = that leg's top switch is on (output at +), otherwise it's at −. Bottom strip: the switch state at each moment, the corner of the hexagon the motor sees right then. The thin line sweeps through the period slowly.</p></div>
+    <div class="ctl" id="ctlD">
+      <label class="sl" for="dA"><b class="a">Duty A</b><output id="dAO"></output><input id="dA" type="range" min="0" max="100" step="1" value="84"></label>
+      <label class="sl" for="dB"><b class="b">Duty B</b><output id="dBO"></output><input id="dB" type="range" min="0" max="100" step="1" value="48"></label>
+      <label class="sl" for="dC"><b class="c">Duty C</b><output id="dCO"></output><input id="dC" type="range" min="0" max="100" step="1" value="0"></label>
+    </div>
+    <div class="ctl" id="ctlT" hidden>
+      <label class="sl" for="ang"><b>Arrow angle</b><output id="angO"></output><input id="ang" type="range" min="0" max="360" step="1" value="35"></label>
+      <label class="sl" for="mag"><b id="magL">Arrow length</b> <span id="magL2">(% of the dashed circle)</span><output id="magO"></output><input id="mag" type="range" min="0" max="115" step="1" value="80"></label>
+      <div style="grid-column:1/-1"><span class="lbl">Algorithm</span><div class="seg" role="group" aria-label="Algorithm"><button data-meth="block" aria-pressed="false">Block commutation (6 steps)</button><button data-meth="sine" aria-pressed="false">Sine PWM</button><button data-meth="sv" aria-pressed="true">SVPWM</button></div></div>
+    </div>
+    <div class="ctl" id="motCtl" hidden>
+      <div style="grid-column:span 2"><span class="lbl">Who aims the voltage arrow</span><div class="seg" role="group" aria-label="Steering"><button data-steer="sin" aria-pressed="true">Sinusoidal: voltage at rotor + 90°</button><button data-steer="foc" aria-pressed="false">FOC: current at rotor + 90°</button></div></div>
+      <label class="sl" for="spd"><b>Motor speed</b> (back-EMF and coil reactance)<output id="spdO"></output><input id="spd" type="range" min="0" max="100" step="1" value="20"></label>
+    </div>
+    <div class="row" style="margin-top:10px"><button id="rot" aria-pressed="false">Rotate with a motor</button><button id="shift">Add +10 % to all three</button><button id="play">Pause sweep</button></div>
+    <div class="panel" id="waveP" hidden style="margin-top:14px"><canvas id="wave" aria-label="Duty cycles of the three legs over one turn of the arrow"></canvas>
+      <p class="cap">The three duties as the arrow turns once (0–360°). This is what each leg is told to do, period after period. Block commutation gives steps, sine PWM gives sines, SVPWM gives the flattened "saddle" shape that stays inside 0–100 % for longer arrows.</p></div>
+  </div>
+  <div><div class="panel"><canvas id="hex" aria-label="Hexagon of the eight switch states with the average voltage arrow"></canvas>
+    <p class="cap"><span class="vo">Black arrow</span> = the <b>voltage</b> the inverter applies, averaged over one period. <span class="v">Violet arrow</span> (while rotating) = the <b>current</b> it drives through the motor; the dashed line marks the rotor's north pole. Grey path = the same period step by step: each switch state pushes toward its corner for as long as it lasts. The path always ends at the arrow tip. Dashed circle: largest smooth arrow with SVPWM; dotted: with sine PWM. Corner 100 lies on coil A's axis, 010 on B's, 001 on C's.</p><p id="motTxt" style="margin:8px 4px 0;font-size:15px"></p></div>
+  <div class="panel" style="margin-top:14px"><canvas id="inv" aria-label="The six switches of the inverter at the sweep line"></canvas><p class="cap" id="invcap"></p></div></div>
+</div>
+<p class="m" id="note" style="margin:6px 0 0;min-height:1.6em"></p>
+</main>
+
+<style>
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:10px}
+.card{background:var(--card);border-radius:14px;padding:18px}.card .k{font-size:14px;color:var(--mut)}
+.card .n{font-size:38px;font-weight:600;line-height:1.1;margin:6px 0;font-variant-numeric:tabular-nums}.card p{margin:0;font-size:15px}
+@media(max-width:960px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.cards{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section style="border:0;padding-top:20px"><div class="wrap">
+<h2>What the current setting does</h2>
+<div class="cards">
+  <div class="card"><div class="k">Voltage arrow length</div><div class="n" id="r1">–</div><p id="r1t"></p></div>
+  <div class="card"><div class="k">Voltage arrow direction</div><div class="n" id="r2">–</div><p id="r2t"></p></div>
+  <div class="card"><div class="k">Ripple (how far the path strays)</div><div class="n t" id="r3">–</div><p id="r3t"></p></div>
+  <div class="card"><div class="k">Switch changes per period</div><div class="n" id="r4">–</div><p id="r4t"></p></div>
+</div>
+</div></section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+ol{padding-left:1.3em;margin:0}ol li{margin-bottom:.6em}
+.f{background:light-dark(#f1ecfd,#241d36);border-radius:12px;padding:16px 18px;font-size:15px}.f code{font-family:"IBM Plex Mono",monospace;font-size:15.5px;display:block;margin:4px 0;overflow-wrap:anywhere}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section><div class="wrap two">
+<div>
+  <h2>How the arrow is calculated</h2>
+  <ol>
+    <li><b>Each leg on its own:</b> averaged over the period, leg A's output sits at <i>d<sub>A</sub></i> × V<sub>bat</sub> (its duty cycle times the battery voltage). Same for B and C.</li>
+    <li><b>Three numbers become one arrow:</b> push each leg's average along its own coil axis (A at 0°, B at 120°, C at 240°) and add them up. That's the Clarke transform from FOC.</li>
+    <li><b>Only differences count:</b> adding the same amount to all three duties pushes equally in three directions 120° apart, which cancels. Try "Add +10 % to all three": the arrow doesn't move. SVPWM uses this freedom to fit bigger arrows inside 0–100 %.</li>
+    <li><b>Placement doesn't change the average:</b> where in the period each pulse sits only changes the order of the corners, so the green path wiggles more or less. That wiggle is current ripple. Centre-aligned pulses keep it small and symmetric.</li>
+  </ol>
+</div>
+<div>
+  <div class="f">
+    <code>v = (2/3) · V_bat · (d_A + d_B·∠120° + d_C·∠240°)</code>
+    <code>corner (one leg at +) = 2/3 · V_bat</code>
+    <code>sine PWM: d_k = 0.5 + u_k</code>
+    <code>SVPWM:   d_k = 0.5 + u_k − (max u + min u)/2</code>
+    where u<sub>k</sub> = |v|·cos(angle − axis<sub>k</sub>). Sine PWM reaches an arrow of 0.5 V<sub>bat</sub>; SVPWM reaches 1/√3 ≈ 0.577 V<sub>bat</sub>, about 15 % more, from the same battery.
+  </div>
+  <h3 style="margin-top:22px">Cheat sheet</h3>
+  <p><b>8 states at any instant, any arrow on average.</b> Duties set the arrow, placement sets the ripple, an equal shift of all three changes nothing. Beyond the dashed circle the arrow can't be held smoothly. Each corner is a block-commutation step; FOC blends them every period.</p>
+</div>
+</div></section>
+<p class="wrap" style="margin-top:0"><a href="03_Six_Step_vs_FOC.html" style="color:var(--vec)">Next: 3 · Six-step vs FOC, where FOC aims this voltage arrow for you →</a></p>
+<footer class="wrap" style="padding:10px 20px 40px;font-size:13px;color:var(--mut)">Ideal switches, voltages in units of the battery voltage, no dead time. The 3-digit codes mean leg A, B, C connected to + (1) or − (0); they are not Hall codes.</footer>
+
+<span id="k-ink" style="color:var(--ink);display:none"></span><span id="k-mut" style="color:var(--mut);display:none"></span><span id="k-line" style="color:var(--line);display:none"></span><span id="k-A" style="color:var(--A);display:none"></span><span id="k-B" style="color:var(--B);display:none"></span><span id="k-C" style="color:var(--C);display:none"></span><span id="k-vec" style="color:var(--vec);display:none"></span><span id="k-tq" style="color:var(--tq);display:none"></span><span id="k-bg" style="color:var(--bg);display:none"></span><span id="k-card" style="color:var(--card);display:none"></span><span id="k-bad" style="color:var(--bad);display:none"></span>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const PI=Math.PI,TAU=2*PI,D=PI/180,PH=[0,TAU/3,2*TAU/3],R3=Math.sqrt(3),SVMAX=1/R3,FONT='"IBM Plex Sans",sans-serif',NM='ABC';
+const clamp=(x,a,b)=>x<a?a:x>b?b:x,mod1=x=>((x%1)+1)%1;
+const S={mode:'duty',pat:'center',meth:'sv',d:[.84,.48,0],s:[0,0,0],ang:35*D,mag:.8,rot:false,steer:'sin',spd:.2,th:0,magEff:.8,ph:0,play:!matchMedia('(prefers-reduced-motion: reduce)').matches,clip:false,drag:null};
+let K={},kAge=0;
+function readK(){for(const n of['ink','mut','line','A','B','C','vec','tq','bg','card','bad'])K[n]=getComputedStyle($('k-'+n)).color}
+const PC=()=>[K.A,K.B,K.C];
+function alpha(c,a){const m=c.match(/[\d.]+/g);return m?`rgba(${m[0]},${m[1]},${m[2]},${a})`:c}
+function fit(cv){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1,w=Math.round(r.width*d),h=Math.round(r.height*d);
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}const c=cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,w,h);return{c,w:r.width,h:r.height,d}}
+function arrow(c,x0,y0,x1,y1,col,lw,hd){c.strokeStyle=col;c.fillStyle=col;c.lineWidth=lw;c.beginPath();c.moveTo(x0,y0);c.lineTo(x1,y1);c.stroke();
+  const a=Math.atan2(y1-y0,x1-x0);c.beginPath();c.moveTo(x1+Math.cos(a)*hd*.3,y1+Math.sin(a)*hd*.3);c.lineTo(x1-Math.cos(a-.45)*hd,y1-Math.sin(a-.45)*hd);c.lineTo(x1-Math.cos(a+.45)*hd,y1-Math.sin(a+.45)*hd);c.closePath();c.fill()}
+
+/* ---- one source of truth: duties + placement -> segments -> path -> arrow ---- */
+function duties(){
+  if(S.mode==='duty'){S.clip=false;return S.d.slice()}
+  const ang=S.meth==='block'?(Math.round((S.ang/D-30)/60)*60+30)*D:S.ang;
+  const amp=(S.rot?S.magEff:S.mag)*SVMAX,u=PH.map(p=>amp*Math.cos(ang-p)),off=S.meth==='sine'?0:(Math.max(...u)+Math.min(...u))/2;
+  const raw=u.map(x=>.5+x-off);S.clip=raw.some(x=>x<-1e-9||x>1+1e-9);return raw.map(x=>clamp(x,0,1))}
+function starts(d){return d.map((x,k)=>S.pat==='edge'?0:S.pat==='center'?.5-x/2:S.s[k])}
+const isOn=(k,t,d,s)=>d[k]>=1-1e-9||(d[k]>1e-9&&mod1(t-s[k])<d[k]);
+const vecOf=code=>{const b=[code>>2&1,code>>1&1,code&1];return[(2/3)*(b[0]-.5*b[1]-.5*b[2]),(2/3)*(R3/2)*(b[1]-b[2])]};
+function model(){
+  const d=duties(),s=starts(d),cuts=new Set([0,1]);
+  d.forEach((x,k)=>{if(x>1e-9&&x<1-1e-9){cuts.add(mod1(s[k]));cuts.add(mod1(s[k]+x))}});
+  const T=[...cuts].sort((a,b)=>a-b),segs=[];
+  for(let i=0;i<T.length-1;i++){const t0=T[i],t1=T[i+1];if(t1-t0<1e-9)continue;const tm=(t0+t1)/2;
+    const code=(isOn(0,tm,d,s)?4:0)+(isOn(1,tm,d,s)?2:0)+(isOn(2,tm,d,s)?1:0);
+    if(segs.length&&segs[segs.length-1].code===code)segs[segs.length-1].t1=t1;else segs.push({t0,t1,code})}
+  const avg=[0,0];const pts=[[0,0]];for(const g of segs){const v=vecOf(g.code),dt=g.t1-g.t0;avg[0]+=v[0]*dt;avg[1]+=v[1]*dt;pts.push([avg[0],avg[1]])}
+  let rip=0;for(let i=0;i<segs.length;i++){const t=segs[i].t1,p=pts[i+1];rip=Math.max(rip,Math.hypot(p[0]-avg[0]*t,p[1]-avg[1]*t))}
+  let sw=0;for(let i=0;i<segs.length;i++){const a=segs[i].code,b=segs[(i+1)%segs.length].code;if(segs.length>1){let x=a^b;while(x){sw+=x&1;x>>=1}}}
+  return{d,s,segs,avg,pts,rip,sw}}
+
+/* ---- pulse bars ---- */
+let G={};
+function drawBars(){
+  const{c,w,h,d}=fit($('bars'));c.setTransform(d,0,0,d,0,0);const M=model(),pc=PC();
+  const L=44,R=w-14,X=t=>L+(R-L)*t,rowH=48,top=12,sy=top+3*rowH+14,sh=46;G={L,R,top,rowH,M};
+  c.font=`13px ${FONT}`;c.textBaseline='middle';
+  for(let k=0;k<3;k++){const y=top+k*rowH;c.fillStyle=pc[k];c.font=`600 14px ${FONT}`;c.textAlign='left';c.fillText(NM[k],8,y+rowH/2-2);
+    c.strokeStyle=K.line;c.lineWidth=1;c.beginPath();c.moveTo(L,y+rowH-10);c.lineTo(R,y+rowH-10);c.stroke();
+    const dk=M.d[k],sk=M.s[k];const parts=dk>=1-1e-9?[[0,1]]:dk<=1e-9?[]:(()=>{const a=mod1(sk),b=a+dk;return b<=1?[[a,b]]:[[a,1],[0,b-1]]})();
+    for(const[a,b]of parts){c.fillStyle=alpha(pc[k],.85);c.fillRect(X(a),y+6,X(b)-X(a),rowH-16);}
+    if(parts.length&&dk<1-1e-9){c.fillStyle=K.bg;for(const e of[mod1(sk),mod1(sk+dk)]){c.fillRect(X(e)-2,y+14,4,rowH-32)}}
+    c.fillStyle=K.mut;c.font=`12px ${FONT}`;c.textAlign='right';c.fillText(Math.round(dk*100)+' %',L-6,y+rowH/2+12)}
+  c.fillStyle=K.mut;c.font=`12px ${FONT}`;c.textAlign='left';c.fillText('switch state',L,sy-6);
+  for(const g of M.segs){const x0=X(g.t0),x1=X(g.t1),z=g.code===0||g.code===7;c.fillStyle=z?K.card:alpha(K.ink,.08);c.strokeStyle=z?K.line:K.mut;c.lineWidth=1;c.fillRect(x0,sy,x1-x0,sh);c.strokeRect(x0+.5,sy+.5,x1-x0-1,sh-1);
+    if(x1-x0>30){c.fillStyle=z?K.mut:K.ink;c.font=`600 13px "IBM Plex Mono",monospace`;c.textAlign='center';c.fillText(g.code.toString(2).padStart(3,'0'),(x0+x1)/2,sy+sh/2-7);
+      c.font=`11px ${FONT}`;c.fillStyle=K.mut;c.fillText(Math.round((g.t1-g.t0)*100)+' %',(x0+x1)/2,sy+sh/2+10)}}
+  c.fillStyle=K.mut;c.font=`12px ${FONT}`;c.textAlign='left';c.fillText('0',L,h-10);c.textAlign='right';c.fillText('one PWM period',R,h-10);
+  const xp=X(S.ph);c.strokeStyle=K.ink;c.lineWidth=1.2;c.beginPath();c.moveTo(xp,top);c.lineTo(xp,sy+sh);c.stroke();
+}
+/* drag */
+const bars=$('bars');
+function pick(e){const r=bars.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,{L,R,top,rowH,M}=G;if(!M)return null;const t=(x-L)/(R-L),k=Math.floor((y-top)/rowH);
+  if(k<0||k>2||t<-.03||t>1.03)return null;const dk=M.d[k],a=mod1(M.s[k]),b=mod1(M.s[k]+dk),tol=10/(R-L),dist=(p,q)=>{const z=Math.abs(p-q);return Math.min(z,1-z)};
+  if(dk>1e-9&&dk<1-1e-9){if(dist(t,a)<tol)return{k,type:'L',t};if(dist(t,b)<tol)return{k,type:'R',t}}
+  if(dk>1e-9&&(dk>=1-1e-9||mod1(t-a)<dk))return{k,type:'M',t};return{k,type:'N',t}}
+function toFree(M){if(S.mode==='tgt'){S.d=M.d.slice();setMode('duty')}if(S.pat!=='free'){S.s=M.s.map(mod1);setPat('free')}}
+bars.addEventListener('pointerdown',e=>{const p=pick(e);if(!p||p.type==='N')return;const M=G.M;toFree(M);S.drag={...p,s0:S.s[p.k],d0:S.d[p.k]};bars.setPointerCapture(e.pointerId);e.preventDefault()});
+bars.addEventListener('pointermove',e=>{const r=bars.getBoundingClientRect(),{L,R}=G,t=(e.clientX-r.left-L)/(R-L);
+  if(!S.drag){const p=pick(e);bars.style.cursor=p&&(p.type==='L'||p.type==='R')?'ew-resize':p&&p.type==='M'?'grab':'default';return}
+  const g=S.drag,k=g.k,dt=t-g.t;
+  if(g.type==='M')S.s[k]=mod1(g.s0+dt);
+  else if(g.type==='R')S.d[k]=clamp(g.d0+dt,0,1);
+  else{const nd=clamp(g.d0-dt,0,1);S.s[k]=mod1(g.s0+(g.d0-nd));S.d[k]=nd}
+  syncD()});
+for(const ev of['pointerup','pointercancel'])bars.addEventListener(ev,()=>{S.drag=null});
+
+/* ---- hexagon ---- */
+function drawHex(){
+  const{c,w,d}=fit($('hex'));const sc=w/100;c.setTransform(d*sc,0,0,d*sc,d*w/2,d*w/2);c.lineCap='round';c.lineJoin='round';
+  const M=model(),G0=60,P=v=>[v[0]*G0,-v[1]*G0];
+  c.strokeStyle=K.mut;c.lineWidth=.4;c.beginPath();for(let k=0;k<=6;k++){const a=k*PI/3,[x,y]=[40*Math.cos(a),-40*Math.sin(a)];k?c.lineTo(x,y):c.moveTo(x,y)}c.stroke();
+  c.setLineDash([1.6,1.4]);c.beginPath();c.arc(0,0,SVMAX*G0,0,TAU);c.stroke();c.setLineDash([.4,1.2]);c.lineWidth=.6;c.beginPath();c.arc(0,0,.5*G0,0,TAU);c.stroke();c.setLineDash([]);
+  const cur=M.segs.find(g=>S.ph>=g.t0&&S.ph<g.t1)||M.segs[0];
+  const codes=[4,6,2,3,1,5];c.font=`600 4px "IBM Plex Mono",monospace`;c.textAlign='center';c.textBaseline='middle';
+  codes.forEach((cd,k)=>{const a=k*PI/3,[x,y]=[40*Math.cos(a),-40*Math.sin(a)],hit=cur&&cur.code===cd;c.fillStyle=hit?K.ink:K.card;c.strokeStyle=hit?K.ink:K.mut;c.lineWidth=.4;c.beginPath();c.arc(x,y,hit?2.2:1.4,0,TAU);c.fill();c.stroke();
+    c.fillStyle=hit?K.ink:K.mut;c.fillText(cd.toString(2).padStart(3,'0'),46*Math.cos(a),-46*Math.sin(a))});
+  const z=cur&&(cur.code===0||cur.code===7);c.fillStyle=z?K.ink:K.mut;c.font=`3.2px "IBM Plex Mono",monospace`;c.fillText('000 / 111',0,5);
+  if(cur&&!z){const[x,y]=P(vecOf(cur.code));c.strokeStyle=alpha(K.mut,.35);c.lineWidth=2.2;c.beginPath();c.moveTo(0,0);c.lineTo(x,y);c.stroke()}
+  // green path, drawn up to the sweep
+  c.strokeStyle=alpha(K.mut,.4);c.lineWidth=.9;c.beginPath();M.pts.forEach((p,i)=>{const[x,y]=P(p);i?c.lineTo(x,y):c.moveTo(x,y)});c.stroke();
+  c.strokeStyle=K.mut;c.lineWidth=1.3;c.beginPath();c.moveTo(0,0);let acc=[0,0];
+  for(const g of M.segs){const v=vecOf(g.code),te=Math.min(g.t1,S.ph);if(te<=g.t0)break;acc=[acc[0]+v[0]*(te-g.t0),acc[1]+v[1]*(te-g.t0)];const[x,y]=P(acc);c.lineTo(x,y)}c.stroke();
+  {const[x,y]=P(acc);c.fillStyle=K.mut;c.beginPath();c.arc(x,y,1,0,TAU);c.fill()}
+  const[ax,ay]=P(M.avg);if(Math.hypot(ax,ay)>.8)arrow(c,0,0,ax,ay,K.ink,1.5,3.6);
+  if(S.rot){const th=S.th;c.setLineDash([1.4,1.2]);c.strokeStyle=K.mut;c.lineWidth=.5;c.beginPath();c.moveTo(0,0);c.lineTo(44*Math.cos(th),-44*Math.sin(th));c.stroke();c.setLineDash([]);
+    c.font=`600 3.4px ${FONT}`;c.fillStyle=K.mut;c.fillText('N',48*Math.cos(th),-48*Math.sin(th));
+    const I=motor(M).i;const[ix,iy]=P(I);if(Math.hypot(ix,iy)>.8)arrow(c,0,0,ix,iy,K.vec,1.5,3.6)}
+  c.fillStyle=K.ink;c.beginPath();c.arc(0,0,.8,0,TAU);c.fill();
+}
+
+/* ---- the motor: R, L and back-EMF, steady state in the rotor frame ---- */
+const ER=.45,XR=.8; // back-EMF and reactance (omega*L/R) at full speed, per unit (R = 1)
+function steer(){const e=ER*S.spd,X=XR*S.spd,iq=S.mag*SVMAX;let vd,vq;
+  if(S.steer==='foc'){vd=-X*iq;vq=iq+e}else{vd=0;vq=S.mag*SVMAX}
+  S.ang=S.th+Math.atan2(vq,vd);S.magEff=Math.hypot(vd,vq)/SVMAX;S.want=S.magEff}
+function motor(M){const th=S.th,e=ER*S.spd,X=XR*S.spd,[va,vb]=M.avg,c=Math.cos(th),s=Math.sin(th);
+  const vd=va*c+vb*s,vq=-va*s+vb*c,nr=vd,ni=vq-e,den=1+X*X,id=(nr+ni*X)/den,iq=(ni-nr*X)/den;
+  return{id,iq,vd,vq,i:[id*c-iq*s,id*s+iq*c]}}
+/* ---- duty waveforms over one turn, and the six gates ---- */
+const W=[0,1,2].map(()=>new Float32Array(360).fill(NaN));
+function logWave(){if(S.mode!=='tgt')return;const d=duties(),x=Math.floor(((S.ang/D)%360+360)%360);for(let k=0;k<3;k++)W[k][x]=d[k]}
+function drawWave(){if(S.mode!=='tgt')return;const{c,w,h,d}=fit($('wave'));c.setTransform(d,0,0,d,0,0);const pc=PC();
+  const L=44,R=w-12,X=a=>L+(R-L)*a/360,top=10,bot=h-24,Y=v=>bot-v*(bot-top);c.font=`12px ${FONT}`;c.textBaseline='middle';c.strokeStyle=K.line;c.lineWidth=1;
+  for(const v of[0,.5,1]){c.beginPath();c.moveTo(L,Y(v));c.lineTo(R,Y(v));c.stroke();c.fillStyle=K.mut;c.textAlign='right';c.fillText(v*100+' %',L-6,Y(v))}
+  for(let a=0;a<=360;a+=60){c.fillStyle=K.mut;c.textAlign='center';c.fillText(a+'°',X(a),h-10)}
+  for(let k=0;k<3;k++){c.strokeStyle=pc[k];c.lineWidth=2;c.beginPath();let pen=false;for(let a=0;a<360;a++){const v=W[k][a];if(v!==v){pen=false;continue}const x=X(a+.5),y=Y(v);pen?c.lineTo(x,y):c.moveTo(x,y);pen=true}c.stroke()}
+  const xa=X(((S.ang/D)%360+360)%360);c.strokeStyle=K.ink;c.lineWidth=1.2;c.beginPath();c.moveTo(xa,top);c.lineTo(xa,bot);c.stroke();
+  if(W[0].every(v=>v!==v)){c.fillStyle=K.mut;c.textAlign='center';c.fillText('Press "Rotate with a motor" or drag the angle slider to draw the waveforms',(L+R)/2,(top+bot)/2)}}
+function drawInv(){
+  const{c,w,d}=fit($('inv'));const sc=w/200;c.setTransform(d*sc,0,0,d*sc,0,0);c.lineCap='round';
+  const M=model(),cur=M.segs.find(g=>S.ph>=g.t0&&S.ph<g.t1)||M.segs[0],code=cur?cur.code:0,bits=[code>>2&1,code>>1&1,code&1],pc=PC(),LX=[60,105,150];
+  const ln=(pts,col,lw)=>{c.strokeStyle=col;c.lineWidth=lw;c.beginPath();pts.forEach(([x,y],j)=>j?c.lineTo(x,y):c.moveTo(x,y));c.stroke()};
+  ln([[18,12],[LX[2],12]],K.mut,.8);ln([[18,98],[LX[2],98]],K.mut,.8);ln([[18,12],[18,50]],K.mut,.8);ln([[18,60],[18,98]],K.mut,.8);
+  c.strokeStyle=K.ink;c.lineWidth=1.2;c.beginPath();c.moveTo(11,50);c.lineTo(25,50);c.moveTo(11,60);c.lineTo(25,60);c.stroke();c.lineWidth=2.2;c.beginPath();c.moveTo(14,55);c.lineTo(22,55);c.stroke();
+  c.font=`600 6px ${FONT}`;c.fillStyle=K.ink;c.textAlign='left';c.textBaseline='middle';c.fillText('+',5,12);c.fillText('−',5,98);
+  for(let k=0;k<3;k++){const x=LX[k];
+    for(const[hi,yc]of[[1,32],[0,78]]){const on=bits[k]===hi;ln([[x,hi?12:66],[x,hi?24:70]],K.mut,.8);ln([[x,hi?40:86],[x,hi?44:98]],K.mut,.8);
+      c.fillStyle=on?alpha(pc[k],.18):K.card;c.strokeStyle=on?pc[k]:K.mut;c.lineWidth=.6;c.beginPath();c.roundRect(x-9,yc-10,18,20,2.5);c.fill();c.stroke();
+      c.strokeStyle=on?pc[k]:K.ink;c.lineWidth=1.4;c.beginPath();c.moveTo(x,yc-8);c.lineTo(x,yc-4);c.moveTo(x,yc+4);c.lineTo(x,yc+8);c.moveTo(x,yc+4);on?c.lineTo(x,yc-4):c.lineTo(x-5,yc-3);c.stroke();
+      c.font=`600 4.6px ${FONT}`;c.fillStyle=on?pc[k]:K.mut;c.textAlign='left';c.fillText(on?'closed':'open',x+11,yc)}
+    ln([[x,44],[x,66]],K.mut,.8);c.fillStyle=K.ink;c.beginPath();c.arc(x,55,1.2,0,TAU);c.fill();
+    ln([[x,55],[x+26,55]],bits[k]?pc[k]:alpha(pc[k],.6),1);c.font=`600 5px ${FONT}`;c.fillStyle=pc[k];c.textAlign='left';c.fillText(NM[k]+(bits[k]?' at +':' at −'),x+12,49)}
+  c.font=`4.6px ${FONT}`;c.fillStyle=K.mut;c.textAlign='right';c.fillText('to the motor →',196,108);
+  const z=code===0||code===7,s=code.toString(2).padStart(3,'0');
+  $('invcap').textContent=`The six gates right now (at the sweep line), state ${s}: ${bits.map((b,k)=>NM[k]+' '+(b?'top':'bottom')).join(', ')} closed. `+(z?`All three motor wires sit at the same voltage, so this state pushes nowhere: current just keeps circulating through the closed switches (the "coasting" of chapter 3 in the basics). `:`This pushes toward corner ${s} of the hexagon. `)+'Each gate flips twice per period. In a real driver a short dead time keeps both gates of a leg open during each flip.'}
+/* ---- readouts ---- */
+function motorText(M){if(!S.rot)return;const m=motor(M),ia=Math.hypot(m.id,m.iq),ta=Math.round(Math.atan2(m.iq,m.id)/D),use=Math.round(Math.hypot(...M.avg)/SVMAX*100),want=Math.round(S.want*100);
+  let t=ia<.005?'No current.':`Current arrow is ${ta}° ahead of the rotor (ideal 90°), so ${Math.round(Math.abs(m.iq)/ia*100)} % of it makes torque. Torque ∝ i_q = ${m.iq.toFixed(2)}. `;
+  if(S.steer==='sin')t+=S.spd<.05?'At standstill the current points exactly where the voltage points.':'At speed, back-EMF and the coils\' inductance pull the current back and shrink it, even though the voltage still points 90° ahead. ';
+  else t+=want>101?`FOC would need ${want} % of the dashed circle; the inverter can't give more, so the current falls short. Higher speed needs field weakening or more battery voltage.`:`FOC leans the voltage ahead (now ${use} % of the dashed circle) so that the current lands at 90°.`;
+  $('motTxt').textContent=t}
+function readouts(){const M=model();motorText(M);const len=Math.hypot(...M.avg),pct=len/SVMAX*100,ang=((Math.atan2(M.avg[1],M.avg[0])/D)+360)%360;
+  $('r1').textContent=Math.round(pct)+' %';
+  $('r1t').textContent=len<.005?'No arrow: all three legs spend the same share of time at +, so they cancel.':pct<=86.7?'Inside the dotted circle: sine PWM could make this too.':pct<=100.5?'Between the circles: only SVPWM (or similar) gets here smoothly.':'Outside the dashed circle: possible for this period, but not in every direction, so not as a smooth rotating arrow.';
+  $('r2').textContent=len<.005?'–':Math.round(ang)+'°';
+  const sector=Math.floor(((ang+0.0001)%360)/60),cd=[4,6,2,3,1,5];$('r2t').textContent=len<.005?'':`Between corners ${cd[sector].toString(2).padStart(3,'0')} and ${cd[(sector+1)%6].toString(2).padStart(3,'0')}: the period mixes these two with zero states.`;
+  const rp=M.rip/SVMAX*100;$('r3').textContent=rp.toFixed(1)+' %';
+  $('r3t').textContent=S.pat==='center'?'Centre-aligned pulses make the path go out and back symmetrically: low ripple.':S.pat==='edge'?'All pulses start together, so the path makes one long excursion: more ripple than centre-aligned.':'Move the pulses around: the arrow stays put, only this number (and the green path) changes.';
+  $('r4').textContent=M.sw;$('r4t').textContent='Each change of one leg is one switching event. Every event costs a little energy as heat.';
+  $('note').textContent=S.clip?(S.meth==='sine'?'Sine PWM would need a duty below 0 % or above 100 % here, so it clips: the arrow comes out shorter and bent. Switch to SVPWM.':'Even SVPWM must clip here: this arrow is beyond what the battery can make in this direction.'):''}
+
+/* ---- controls ---- */
+function syncD(){['dA','dB','dC'].forEach((id,k)=>{$(id).value=Math.round(S.d[k]*100);$(id+'O').textContent=Math.round(S.d[k]*100)+' %'})}
+['dA','dB','dC'].forEach((id,k)=>$(id).addEventListener('input',e=>{S.d[k]=+e.target.value/100;$(id+'O').textContent=e.target.value+' %'}));
+$('ang').addEventListener('input',e=>{S.ang=+e.target.value*D;$('angO').textContent=e.target.value+'°'});
+$('mag').addEventListener('input',e=>{S.mag=+e.target.value/100;W.forEach(a=>a.fill(NaN));$('magO').textContent=e.target.value+' %'});
+$('angO').textContent=$('ang').value+'°';$('magO').textContent=$('mag').value+' %';
+function setMode(m){if(m==='duty'&&S.mode==='tgt'){S.d=duties();syncD()}S.mode=m;$('mDuty').setAttribute('aria-pressed',m==='duty');$('mTgt').setAttribute('aria-pressed',m==='tgt');$('ctlD').hidden=m!=='duty';$('ctlT').hidden=m!=='tgt';$('waveP').hidden=m!=='tgt';if(m==='duty'&&S.rot)setRot(false)}
+$('mDuty').onclick=()=>setMode('duty');$('mTgt').onclick=()=>{setMode('tgt');if(S.pat==='free')setPat('center')};
+function setPat(p){if(p==='free'&&S.pat!=='free'){const M=model();S.s=M.s.map(mod1)}S.pat=p;document.querySelectorAll('[data-pat]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pat===p))}
+document.querySelectorAll('[data-pat]').forEach(b=>b.onclick=()=>setPat(b.dataset.pat));
+document.querySelectorAll('[data-meth]').forEach(b=>b.onclick=()=>{S.meth=b.dataset.meth;W.forEach(a=>a.fill(NaN));document.querySelectorAll('[data-meth]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+$('shift').onclick=()=>{const M=model();if(S.mode==='tgt'){S.d=M.d.slice();setMode('duty')}const room=Math.min(.1,1-Math.max(...S.d));const add=room>.001?room:-Math.min(.1,Math.min(...S.d));S.d=S.d.map(x=>clamp(x+add,0,1));syncD();
+  $('note').textContent=`All three duties ${add>0?'+':''}${Math.round(add*100)} %: the voltage arrow stays exactly where it was.`;noteHold=90};
+function setRot(on){S.rot=on;$('rot').setAttribute('aria-pressed',on);$('rot').textContent=on?'Stop rotating':'Rotate with a motor';$('motCtl').hidden=!on;$('magL').textContent=on?'Throttle':'Arrow length';$('magL2').textContent=on?'(the standstill current it asks for)':'(% of the dashed circle)';$('ang').disabled=on;W.forEach(a=>a.fill(NaN));if(!on){$('motTxt').textContent=''}}
+$('rot').onclick=()=>{if(S.mode!=='tgt')setMode('tgt');if(S.pat==='free')setPat('center');if(!S.rot)S.th=S.ang-PI/2;setRot(!S.rot)};
+document.querySelectorAll('[data-steer]').forEach(b=>b.onclick=()=>{S.steer=b.dataset.steer;W.forEach(a=>a.fill(NaN));document.querySelectorAll('[data-steer]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+$('spd').addEventListener('input',e=>{S.spd=+e.target.value/100;$('spdO').textContent=e.target.value+' %';W.forEach(a=>a.fill(NaN))});$('spdO').textContent='20 %';
+$('ang').addEventListener('input',logWave);
+const pl=()=>{$('play').textContent=S.play?'Pause sweep':'Play sweep'};$('play').onclick=()=>{S.play=!S.play;pl()};pl();
+syncD();
+
+let last=performance.now(),fr=0,noteHold=0;
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(kAge--<=0){readK();kAge=60}
+  if(S.play)S.ph=(S.ph+dt/5)%1;else if(S.ph===0)S.ph=.999;
+  if(S.rot){S.th=(S.th+dt*45*D)%TAU;steer();const a=Math.round(((S.ang/D)%360+360)%360);$('ang').value=a;$('angO').textContent=a+'°'}logWave();
+  drawBars();drawHex();drawInv();drawWave();if(fr++%6===0){if(noteHold>0){noteHold-=6;const n=$('note').textContent;readouts();$('note').textContent=n}else readouts()}
+  requestAnimationFrame(loop)}
+readK();requestAnimationFrame(loop);
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

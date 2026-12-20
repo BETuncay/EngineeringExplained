@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BLDC motor: six-step vs FOC</title>
+<meta name="claude:search" content="Interactive explainer of a brushless DC (BLDC) motor. An animated cross-section shows the rotor magnet, three stator coils with current direction and Hall sensors, next to live plots of phase currents, Hall signals and torque. Switch between six-step (trapezoidal) commutation and field-oriented control (FOC), and move sliders for speed, load, sensor offset and winding time constant to see torque ripple and torque angle change.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111418);--ink:light-dark(#16191d,#e8ebef);--mut:light-dark(#5b6470,#9aa3ae);--line:light-dark(#e3e6ea,#2a2f36);--card:light-dark(#f5f6f8,#1a1e24);--head:#1d2126;--A:light-dark(#d62839,#ff5d6c);--B:light-dark(#1f6fd1,#5ea4ff);--C:light-dark(#b97f00,#f2b632);--vec:light-dark(#7b3fe4,#b08cff);--tq:light-dark(#0b7d64,#3dd0a5);--rotN:light-dark(#5d6570,#8d96a1);--rotS:light-dark(#d9dde2,#39414a);--steel:light-dark(#bcc2ca,#3c434d);--cu:light-dark(#c47a3a,#d9914f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0 0 .4em;font-weight:600}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:19px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}section{padding:44px 0;border-top:1px solid var(--line)}
+.a{color:var(--A);font-weight:600}.b{color:var(--B);font-weight:600}.c{color:var(--C);font-weight:600}.v{color:var(--vec);font-weight:600}.t{color:var(--tq);font-weight:600}
+.m{color:var(--mut)}canvas{display:block;width:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--head);color:#eef1f4;padding:30px 0 26px}
+header h1{margin-top:0;font-size:clamp(32px,4.6vw,50px);margin-bottom:.25em}
+header p{margin:0;max-width:70ch;color:#b9c0c8}
+.series{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:14px;color:#9aa3ae;margin:0 0 14px}.series a{color:#cdb8ff}.series b{color:#fff;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mut);padding-top:10px;padding-bottom:2px}.legend b{font-weight:600}
+</style>
+<header><div class="wrap">
+<nav class="series" aria-label="Series"><a href="../index.html">All topics</a> <span>·</span> <a href="01_BLDC_Basics.html">1 · BLDC basics</a> <span>→</span> <a href="02_Three_Phase_PWM_Playground.html">2 · Three-phase PWM playground</a> <span>→</span> <b aria-current="page">3 · Six-step vs FOC</b></nav>
+<h1>How a BLDC motor turns current into torque</h1>
+<p>Pick a preset or switch between six-step and FOC, then watch the rotor, the coil currents and the torque move together. Everything runs on one slowed-down clock; drag the sliders to break things on purpose.</p>
+</div></header>
+<div class="wrap legend"><span>Colours on all three pages:</span><b style="color:var(--vec)">violet = current</b><b style="color:var(--ink)">black = voltage</b><b style="color:light-dark(#c2410c,#ff8a4c)">orange = back-EMF</b><b style="color:var(--tq)">green = torque</b><span><b style="color:var(--A)">A</b> <b style="color:var(--B)">B</b> <b style="color:var(--C)">C</b> = the three phases</span></div>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;padding:28px 0 8px;align-items:start}
+.panel{background:var(--card);border-radius:14px;padding:12px}
+#motor{aspect-ratio:1}#scope{height:400px}
+.cap{font-size:14px;color:var(--mut);margin:8px 4px 0}
+.ctl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:16px 0 6px}
+.grp{background:var(--card);border-radius:14px;padding:14px 18px 10px}.grp h3{font-size:17px;margin:0 0 4px}
+.ctl label{display:block;font-size:14px;color:var(--mut);margin-top:6px}.ctl label[hidden]{display:none}
+.ctl label b{color:var(--ink);font-weight:600}.ctl output{float:right;font-family:"IBM Plex Mono",monospace;color:var(--ink);font-size:14px}
+input[type=range]{width:100%;height:44px;accent-color:var(--vec);margin:0}
+input:disabled{opacity:.35}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--vec);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}.seg button{border:0}
+#pdesc{min-height:3em;margin:10px 0 0;max-width:80ch}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}#scope{height:340px}}
+@media(max-width:620px){.ctl{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="wrap">
+<div class="row" style="padding-top:22px">
+  <div class="seg" role="group" aria-label="Control method">
+    <button id="mSix" aria-pressed="true">Six-step (Hall sensors)</button>
+    <button id="mFoc" aria-pressed="false">FOC (fine angle)</button>
+  </div>
+  <button id="play">Pause</button>
+  <button id="restart">Restart from standstill</button>
+</div>
+<div class="hero">
+  <div class="panel">
+    <canvas id="motor" aria-label="Animated cross-section of the motor"></canvas>
+    <p class="cap">Cross-section; the A-B-C pattern repeats once per pole pair. Coils <span class="a">A</span>, <span class="b">B</span>, <span class="c">C</span> sit 120° apart; brightness = current, ⊙ out of / ⊗ into the page. <span class="v">Violet arrow</span> = the current arrow (and the stator field it makes), dark rotor segments = north magnets, white dot = a fixed mark on the shaft. Hall chips light up when they see north.</p>
+  </div>
+  <div class="panel">
+    <canvas id="scope" aria-label="Phase currents, torque and Hall signals versus rotor angle"></canvas>
+    <p class="cap">Everything plotted against rotor angle (electrical degrees), redrawn as the rotor sweeps past. The thin line is where the rotor is now.</p>
+  </div>
+</div>
+<div class="row"><span class="m" id="presetLbl">Six-step presets:</span><span class="row" id="presets" aria-label="Presets"></span></div>
+<p id="pdesc" class="m"></p>
+<div class="ctl">
+  <div class="grp">
+    <h3>Motor and load</h3>
+    <label for="pp"><b>Pole pairs</b><output id="ppO"></output><input id="pp" type="range" min="1" max="7" step="1" value="1"></label>
+    <label for="sp"><b>Target speed</b><output id="spO"></output><input id="sp" type="range" min="0" max="3000" step="50" value="900"></label>
+    <label for="ld"><b>Load torque</b><output id="ldO"></output><input id="ld" type="range" min="0" max="0.8" step="0.05" value="0.5"></label>
+    <label for="sl"><b>Slow motion</b><output id="slO"></output><input id="sl" type="range" min="10" max="400" step="10" value="60"></label>
+  </div>
+  <div class="grp">
+    <h3 id="gT">Six-step: Hall sensors</h3>
+    <label for="of"><b id="ofL">Hall sensor offset</b><output id="ofO"></output><input id="of" type="range" min="-60" max="60" step="1" value="0"></label>
+    <label for="ta"><b>Winding time constant L/R</b><output id="taO"></output><input id="ta" type="range" min="0.05" max="2" step="0.05" value="0.3"></label>
+    <label for="idc" id="idcW" hidden><b>d-axis current i<sub>d</sub></b><output id="idcO"></output><input id="idc" type="range" min="-0.6" max="0.6" step="0.05" value="0"></label>
+    <p class="m" id="gN" style="font-size:14px;margin:6px 0 0"></p>
+  </div>
+</div>
+<p class="m" style="font-size:13px;margin:4px 0 0">Illustrative model: torque in per-unit (1.0 = rated), speed in mechanical rpm. Offsets and plots use electrical degrees (mechanical angle × pole pairs).</p>
+</main>
+
+<style>
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.card{background:var(--card);border-radius:14px;padding:18px}
+.card .k{font-size:14px;color:var(--mut)}.card .n{font-size:40px;font-weight:600;line-height:1.1;margin:6px 0;font-variant-numeric:tabular-nums}
+.card p{margin:0;font-size:15px}
+@media(max-width:960px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.cards{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section><div class="wrap">
+<h2>What the current setting does</h2>
+<div class="cards">
+  <div class="card"><div class="k">Torque angle (stator field vs rotor north)</div><div class="n v" id="rAng">–</div><p id="rAngT"></p></div>
+  <div class="card"><div class="k">Torque ripple over one electrical turn</div><div class="n t" id="rRip">–</div><p id="rRipT"></p></div>
+  <div class="card"><div class="k" id="c3k">Hall code (H<sub>a</sub> H<sub>b</sub> H<sub>c</sub>)</div><div class="n" id="rHall">–</div><p id="rHallT"></p></div>
+  <div class="card"><div class="k">Speed</div><div class="n" id="rSpd">–</div><p id="rSpdT"></p></div>
+</div>
+</div></section>
+
+<style>
+.dyn{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:28px;align-items:start}
+#dyn{height:320px}
+ol{padding-left:1.3em;margin:0}ol li{margin-bottom:.7em}
+.f{background:light-dark(#f1ecfd,#241d36);border-radius:12px;padding:16px 18px;margin-top:18px;font-size:15px}
+.f code{font-family:"IBM Plex Mono",monospace;font-size:16px;display:block;margin:4px 0;color:var(--ink)}
+@media(max-width:860px){.dyn{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section><div class="wrap dyn">
+<div>
+  <h2>Dynamics: the speed loop on top</h2>
+  <div class="panel"><canvas id="dyn" aria-label="Speed target and actual, torque command and actual over time"></canvas></div>
+  <p class="cap">Last 0.4 s of simulated time. Top: target speed (dashed) and actual speed. Bottom: <span class="t">torque</span> asked for (dashed) and produced.</p>
+</div>
+<div>
+  <h3>How it works, in four steps</h3>
+  <ol>
+    <li><b>Speed loop.</b> A PI controller turns speed error into a torque request, clipped at 1.0 p.u. (the current limit).</li>
+    <li><b>Angle.</b> The drive needs the rotor angle. Six-step reads three Hall sensors, which give only which 60° sector the rotor is in. FOC needs a fine angle (encoder, resolver, or an observer).</li>
+    <li><b>Current pattern.</b> Six-step switches two of three phases on (one in, one out), so the <span class="v">field vector</span> jumps in 60° steps. FOC sets all three phases to sinusoids so the vector glides, always 90° ahead of the rotor.</li>
+    <li><b>Torque.</b> Torque comes from the part of the stator field that is at right angles to the rotor magnet. The windings' inductance slows every current change; that hurts six-step at each jump, while FOC regulates in the rotor frame where the targets are constant.</li>
+  </ol>
+  <div class="f">
+    <code>T = (3/2) · p · λ · i<sub>q</sub></code>
+    <code>i<sub>q</sub> = |I| · sin(torque angle)</code>
+    Six-step: the torque angle sweeps 120° → 60° in each sector, so torque dips to sin 60° = 0.866 of peak (≈13 % ripple), averaging 3/π ≈ 0.955.
+  </div>
+</div>
+</div></section>
+
+<style>
+.cheat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.cheat .card h3{margin-bottom:.3em}.cheat .card p{margin:0 0 .5em}.cheat .mem{font-weight:600}
+@media(max-width:960px){.cheat{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.cheat{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section><div class="wrap">
+<h2>Cheat sheet</h2>
+<div class="cheat">
+  <div class="card"><h3>Rotating field</h3><p>Three coils 120° apart. Each coil's current pushes the field along its own axis; the three add into one vector. Change the currents and the vector turns.</p><p class="mem">Three fixed arrows, one moving sum.</p></div>
+  <div class="card"><h3>Six-step</h3><p>Two phases on, one floating. Six combinations = six field directions, 60° apart. Switch to the next one every 60° of rotation, keeping the field 60–120° ahead.</p><p class="mem">Dangle the carrot, move it every 60°.</p></div>
+  <div class="card"><h3>Hall sensors</h3><p>Three on/off magnet detectors, 120° apart. Together they give 6 valid codes (000 and 111 mean a fault): the sector, not the exact angle. Misplaced sensors switch early or late.</p><p class="mem">Three bits, six sectors.</p></div>
+  <div class="card"><h3>FOC</h3><p>Measure the currents, rotate them into the rotor's frame (Clarke + Park) and hold i<sub>d</sub> = 0, i<sub>q</sub> = torque. Needs a fine angle and more computation; gives smooth torque.</p><p class="mem">Ride on the rotor, steer two still numbers.</p></div>
+</div>
+</div></section>
+
+<style>
+.deep{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;align-items:center}
+#park{aspect-ratio:1;max-width:460px}
+.dq{display:flex;gap:28px;margin:14px 0}.dq div{font-size:14px;color:var(--mut)}.dq b{display:block;font-size:30px;color:var(--ink);font-variant-numeric:tabular-nums}
+@media(max-width:860px){.deep{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section><div class="wrap deep">
+<div class="panel"><canvas id="park" aria-label="Clarke and Park transform of the live phase currents"></canvas></div>
+<div>
+  <h2>Deep dive: what FOC actually computes</h2>
+  <p><b>Clarke:</b> the three phase currents, each drawn along its own coil axis (<span class="a">a</span>, <span class="b">b</span>, <span class="c">c</span>), add head-to-tail into one <span class="v">current vector</span>. <b>Park:</b> measure that vector against axes glued to the rotor: <i>d</i> along the magnet, <i>q</i> at right angles.</p>
+  <div class="dq"><div>i<sub>d</sub> (wasted for torque)<b id="vd">–</b></div><div>i<sub>q</sub> (makes torque)<b id="vq">–</b></div></div>
+  <p>In FOC both numbers sit still while the motor spins, so two ordinary PI loops can hold them exactly, and the inductance lag stops mattering. In six-step they wobble every 60°: that wobble is the torque ripple. Try both modes, and the <b>sensor offset</b> slider: an angle error rotates the vector away from <i>q</i> and leaks current into <i>d</i>.</p>
+  <p class="m">Negative i<sub>d</sub> is used in real drives for field weakening above base speed; this model has no voltage limit, so here it only shows current that makes no torque.</p>
+</div>
+</div></section>
+
+<p class="wrap" style="margin-top:0">This is the last part of the series. To see how FOC's voltage command becomes switch timings, go back to <a href="02_Three_Phase_PWM_Playground.html" style="color:var(--vec)">2 · Three-phase PWM playground</a>; for the fundamentals, <a href="01_BLDC_Basics.html" style="color:var(--vec)">1 · BLDC basics</a>.</p>
+<footer class="wrap" style="padding:18px 20px 40px;font-size:13px;color:var(--mut)">All values come from a simplified per-unit model (sinusoidal back-EMF, surface magnets, ideal switches, first-order winding lag), not from a real product.</footer>
+
+<span id="k-ink" style="color:var(--ink);display:none"></span><span id="k-mut" style="color:var(--mut);display:none"></span><span id="k-line" style="color:var(--line);display:none"></span><span id="k-A" style="color:var(--A);display:none"></span><span id="k-B" style="color:var(--B);display:none"></span><span id="k-C" style="color:var(--C);display:none"></span><span id="k-vec" style="color:var(--vec);display:none"></span><span id="k-tq" style="color:var(--tq);display:none"></span><span id="k-rotN" style="color:var(--rotN);display:none"></span><span id="k-rotS" style="color:var(--rotS);display:none"></span><span id="k-steel" style="color:var(--steel);display:none"></span><span id="k-cu" style="color:var(--cu);display:none"></span><span id="k-bg" style="color:var(--bg);display:none"></span><span id="k-card" style="color:var(--card);display:none"></span>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const PI=Math.PI,TAU=2*PI,D=PI/180,PH=[0,TAU/3,2*TAU/3],R3=Math.sqrt(3);
+const WMAX=3000/60*TAU,J=1/(WMAX/0.06),BF=0.05/WMAX,KP=6,KI=120,H=2e-5;
+const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+const wrap=a=>{a=(a+PI)%TAU;if(a<0)a+=TAU;return a-PI};
+const S={mode:'six',play:!matchMedia('(prefers-reduced-motion: reduce)').matches,th:0,thm:0,pp:1,w:0,rpmT:900,load:.5,off:0,tau:.3e-3,slow:60,idc:0,
+  i:[0,0,0],dq:[0,0],tcmd:0,integ:0,T:0,t:0,code:0,lastH:0,hist:[],bins:null};
+
+function clearBins(){const f=()=>new Float32Array(360).fill(NaN);S.bins={a:f(),b:f(),c:f(),T:f(),ang:f(),h:new Int8Array(360).fill(-1)}}
+clearBins();
+
+/* ---- one source of truth: angle -> Hall bits -> current pattern -> vector -> torque ---- */
+const hallBits=th=>PH.map(p=>Math.cos(th+S.off-p)>=0?1:0);
+const codeOf=b=>b[0]*4+b[1]*2+b[2];
+const SECT={};for(let k=0;k<6;k++)SECT[codeOf(PH.map(p=>Math.cos(k*PI/3-p)>=0?1:0))]=k;
+function sixTargets(th){
+  const b=hallBits(th),k=SECT[codeOf(b)],s=S.tcmd>=0?1:-1,psi=k*PI/3+s*PI/2,I=Math.abs(S.tcmd)*R3/2;
+  return{b,k,t:PH.map(p=>{const c=Math.cos(psi-p);return Math.abs(c)>.5?Math.sign(c)*I:0})};
+}
+function vec(i){return[(2/3)*(i[0]-.5*i[1]-.5*i[2]),(1/R3)*(i[1]-i[2])]}
+function torque(i,th){const[a,b]=vec(i);return b*Math.cos(th)-a*Math.sin(th)}
+function dqOf(i,th){const[a,b]=vec(i);return[a*Math.cos(th)+b*Math.sin(th),-a*Math.sin(th)+b*Math.cos(th)]}
+function tAngle(i,th){const[a,b]=vec(i);return Math.hypot(a,b)<.02?NaN:wrap(Math.atan2(b,a)-th)}
+function activeSector(){return SECT[S.code]}
+
+function step(simDt){
+  const n=Math.max(1,Math.ceil(simDt/H)),h=simDt/n,g=1-Math.exp(-h/S.tau),bn=S.bins;
+  for(let s=0;s<n;s++){
+    const e=(S.rpmT/60*TAU-S.w)/WMAX;
+    S.integ=clamp(S.integ+KI*e*h,-1,1);S.tcmd=clamp(KP*e+S.integ,-1,1);
+    if(S.mode==='six'){
+      const tg=sixTargets(S.th);S.code=codeOf(tg.b);
+      for(let j=0;j<3;j++)S.i[j]+=(tg.t[j]-S.i[j])*g;
+    }else{
+      S.dq[0]+=(S.idc-S.dq[0])*g;S.dq[1]+=(S.tcmd-S.dq[1])*g;
+      const te=S.th+S.off;S.i=PH.map(p=>S.dq[0]*Math.cos(te-p)-S.dq[1]*Math.sin(te-p));
+      S.code=codeOf(hallBits(S.th));
+    }
+    S.T=torque(S.i,S.th);
+    const ld=S.load*Math.tanh(S.w/5);
+    S.w+=(S.T-ld-BF*S.w)/J*h;
+    S.thm=(S.thm+S.w*h)%TAU;if(S.thm<0)S.thm+=TAU;S.th=(S.pp*S.thm)%TAU;
+    S.t+=h;
+    const x=Math.floor(S.th/D)%360;
+    bn.a[x]=S.i[0];bn.b[x]=S.i[1];bn.c[x]=S.i[2];bn.T[x]=S.T;bn.ang[x]=tAngle(S.i,S.th);bn.h[x]=S.code;
+    if(S.t-S.lastH>=1e-3){S.lastH=S.t;S.hist.push([S.t,S.rpmT,S.w*60/TAU,S.tcmd,S.T]);while(S.hist.length&&S.hist[0][0]<S.t-.4)S.hist.shift()}
+  }
+}
+
+/* ---- colours from CSS ---- */
+let K={},kAge=0;
+function readK(){for(const n of['ink','mut','line','A','B','C','vec','tq','rotN','rotS','steel','cu','bg','card'])K[n]=getComputedStyle($('k-'+n)).color}
+const PC=()=>[K.A,K.B,K.C];
+function alpha(c,a){const m=c.match(/[\d.]+/g);return m?`rgba(${m[0]},${m[1]},${m[2]},${a})`:c}
+function fit(cv){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1,w=Math.round(r.width*d),h=Math.round(r.height*d);
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}const c=cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,w,h);return{c,w:r.width,h:r.height,d}}
+const P=(r,a)=>[r*Math.cos(a),-r*Math.sin(a)];
+function arrow(c,x0,y0,x1,y1,col,lw,hd){c.strokeStyle=col;c.fillStyle=col;c.lineWidth=lw;c.beginPath();c.moveTo(x0,y0);c.lineTo(x1,y1);c.stroke();
+  const a=Math.atan2(y1-y0,x1-x0);c.beginPath();c.moveTo(x1+Math.cos(a)*hd*.3,y1+Math.sin(a)*hd*.3);c.lineTo(x1-Math.cos(a-.45)*hd,y1-Math.sin(a-.45)*hd);c.lineTo(x1-Math.cos(a+.45)*hd,y1-Math.sin(a+.45)*hd);c.closePath();c.fill()}
+
+/* ---- motor cross-section: pattern repeats once per pole pair ---- */
+function drawMotor(){
+  const{c,w,d}=fit($('motor'));const s=w/100;c.setTransform(d*s,0,0,d*s,d*w/2,d*w/2);
+  c.lineCap='round';c.lineJoin='round';c.textAlign='center';c.textBaseline='middle';
+  const p=S.pp,f=1/p,pc=PC(),thm=S.thm,th=S.th,FONT='"IBM Plex Sans",sans-serif';
+  c.fillStyle=K.steel;c.beginPath();c.arc(0,0,48,0,TAU);c.arc(0,0,42,0,TAU,true);c.fill();
+  if(S.mode==='six'){c.fillStyle=alpha(K.vec,.5);for(let j=0;j<p;j++)for(let k=0;k<6;k++){const[x,y]=P(45,(PI/6+k*PI/3)/p+j*TAU/p);c.beginPath();c.arc(x,y,.8,0,TAU);c.fill()}}
+  for(let j=0;j<p;j++)for(let k=0;k<3;k++)for(const sg of[1,-1]){
+    const a=(PH[k]+(sg<0?PI:0))/p+j*TAU/p,cur=S.i[k]*sg,mag=Math.min(1,Math.abs(cur));
+    c.save();c.rotate(-a);
+    c.fillStyle=K.steel;c.fillRect(26,-5*f,17,10*f);c.fillRect(25,-11*f,3,22*f);
+    c.fillStyle=alpha(pc[k],.15+.75*mag);c.fillRect(30,-8*f,10,16*f);
+    if(p<=3){c.strokeStyle=alpha(K.cu,.9);c.lineWidth=.5*Math.sqrt(f);for(let y=-7;y<=7;y+=2){c.beginPath();c.moveTo(30,y*f);c.lineTo(40,y*f);c.stroke()}}
+    if(mag>.06){const rr=Math.max(.85,2.3*f),yo=8*f+rr+.3;
+      for(const side of[1,-1]){const into=(cur>0)===(side>0),cy=side*yo;c.strokeStyle=pc[k];c.fillStyle=K.bg;c.lineWidth=Math.max(.35,.7*f);
+        c.beginPath();c.arc(35,cy,rr,0,TAU);c.fill();c.stroke();const q=rr*.6;
+        if(into){c.beginPath();c.moveTo(35-q,cy-q);c.lineTo(35+q,cy+q);c.moveTo(35+q,cy-q);c.lineTo(35-q,cy+q);c.stroke()}
+        else{c.fillStyle=pc[k];c.beginPath();c.arc(35,cy,rr*.35,0,TAU);c.fill()}}}
+    c.restore();
+    if(p<=3||j===0){const[lx,ly]=P(46.4,a+.3*f);c.font=`600 ${p<=2?4:3}px ${FONT}`;c.fillStyle=pc[k];c.fillText('ABC'[k]+(sg>0?'+':'−'),lx,ly)}
+    if(Math.abs(cur)>.15&&p<=3){const[px,py]=P(26.5,a);c.fillStyle=K.ink;c.font=`600 ${p<=2?2.8:2.2}px ${FONT}`;c.fillText(cur>0?'S':'N',px,py)}
+  }
+  // rotor: 2p alternating magnets, north poles at thm + j*360°/p
+  const hw=PI/(2*p);
+  for(let m=0;m<2*p;m++){const cen=thm+m*PI/p;c.fillStyle=m%2?K.rotS:K.rotN;c.beginPath();c.moveTo(0,0);c.arc(0,0,19,-(cen+hw),-(cen-hw));c.closePath();c.fill();
+    const[x,y]=P(p<=2?12.5:14.5,cen);c.font=`700 ${p<=2?5:p<=4?3.6:2.8}px ${FONT}`;c.fillStyle=m%2?K.ink:K.bg;c.fillText(m%2?'S':'N',x,y)}
+  c.fillStyle=K.ink;c.beginPath();c.arc(0,0,2.2,0,TAU);c.fill();
+  {const[x,y]=P(17,thm);c.fillStyle=K.bg;c.strokeStyle=K.ink;c.lineWidth=.4;c.beginPath();c.arc(x,y,1.1,0,TAU);c.fill();c.stroke()}
+  // Hall sensors: three chips, 120° electrical apart = 120°/p mechanically
+  const bits=hallBits(th);
+  for(let k=0;k<3;k++){const a=(PH[k]-S.off)/p;c.save();c.rotate(-a);
+    c.fillStyle=bits[k]?pc[k]:K.card;c.strokeStyle=pc[k];c.lineWidth=.6;c.fillRect(-1.3+22.2,-2,2.6,4);c.strokeRect(-1.3+22.2,-2,2.6,4);c.restore();
+    if(p<=3){const[tx,ty]=P(22.2,a+.2);c.font=`600 2.6px ${FONT}`;c.fillStyle=pc[k];c.fillText('H'+'abc'[k],tx,ty)}}
+  // field vector: one arrow per pole pair, all doing the same electrical job
+  const[va,vb]=vec(S.i),m=Math.hypot(va,vb);
+  if(S.mode==='foc'){c.setLineDash([1.2,1.2]);c.strokeStyle=K.mut;c.lineWidth=.4;
+    for(const o of[0,PI/2/p]){const[x1,y1]=P(40,thm+o);c.beginPath();c.moveTo(0,0);c.lineTo(x1,y1);c.stroke()}
+    c.setLineDash([]);c.fillStyle=K.mut;c.font=`italic 3px ${FONT}`;let[q1,q2]=P(41.5,thm-.05);c.fillText('d',q1,q2);[q1,q2]=P(41.5,thm+PI/2/p+.05);c.fillText('q',q1,q2)}
+  if(m>.02){const ang=Math.atan2(vb,va),L=10+22*Math.min(m,1.2);
+    for(let j=0;j<p;j++){const am=ang/p+j*TAU/p,[ex,ey]=P(L,am);arrow(c,0,0,ex,ey,j?alpha(K.vec,.55):K.vec,j?1.1:1.6,j?3:4)}
+    const ta=wrap(ang-th)/p;
+    c.strokeStyle=alpha(K.vec,.7);c.lineWidth=.7;c.beginPath();c.arc(0,0,7,-thm,-(thm+ta),ta>0);c.stroke()}
+  // angle readout in the corner
+  c.textAlign='left';c.font=`500 3.3px ${FONT}`;c.fillStyle=K.mut;
+  c.fillText(`mech ${Math.round(thm/D)}°`,-49,-46);c.fillStyle=K.ink;c.fillText(`elec ${Math.round(th/D)}°`,-49,-41.8);
+}
+
+/* ---- scope: currents, torque, Hall bits vs angle ---- */
+function drawScope(){
+  const{c,w,h,d}=fit($('scope'));c.setTransform(d,0,0,d,0,0);
+  const L=34,R=w-30,X=a=>L+(R-L)*a/360;
+  const r1=[8,h*.46],r2=[h*.50,h*.74],r3=[h*.78,h-26];
+  c.font='12px "IBM Plex Sans",sans-serif';c.textBaseline='middle';
+  // grid + sector lines
+  c.strokeStyle=K.line;c.lineWidth=1;
+  for(let a=0;a<=360;a+=60){c.beginPath();c.moveTo(X(a),r1[0]);c.lineTo(X(a),r3[1]);c.stroke()}
+  c.fillStyle=K.mut;c.textAlign='center';for(let a=0;a<=360;a+=60)c.fillText(a+'°',X(a),h-12);
+  const trans=[];for(let k=0;k<3;k++)for(const sg of[1,-1]){let a=((PH[k]+sg*PI/2-S.off)/D)%360;if(a<0)a+=360;trans.push(a)}
+  c.setLineDash([3,4]);c.strokeStyle=K.mut;c.globalAlpha=.6;for(const a of trans){c.beginPath();c.moveTo(X(a),r1[0]);c.lineTo(X(a),r3[1]);c.stroke()}c.setLineDash([]);c.globalAlpha=1;
+  const bn=S.bins;
+  function trace(arr,y0,y1,lo,hi,col,lw){const Y=v=>y1-(v-lo)/(hi-lo)*(y1-y0);c.strokeStyle=col;c.lineWidth=lw;c.beginPath();let pen=false;
+    for(let i=0;i<360;i++){const v=arr[i];if(Number.isNaN(v)){pen=false;continue}const x=X(i+.5),y=Y(v);pen?c.lineTo(x,y):c.moveTo(x,y);pen=true}c.stroke();return Y}
+  // currents
+  let cm=.5;for(const arr of[bn.a,bn.b,bn.c])for(const v of arr)if(v===v)cm=Math.max(cm,Math.abs(v));cm*=1.15;const Y1=v=>r1[1]-(v+cm)/(2*cm)*(r1[1]-r1[0]);
+  c.strokeStyle=K.line;c.beginPath();c.moveTo(L,Y1(0));c.lineTo(R,Y1(0));c.stroke();
+  const pc=PC();[bn.a,bn.b,bn.c].forEach((arr,k)=>trace(arr,r1[0],r1[1],-cm,cm,pc[k],2));
+  c.textAlign='left';c.fillStyle=K.ink;c.fillText('phase currents',L+4,r1[0]+8);
+  c.textAlign='right';c.fillStyle=K.mut;const tk=cm>1?1:.5;c.fillText('+'+tk,L-4,Y1(tk));c.fillText('0',L-4,Y1(0));c.fillText('−'+tk,L-4,Y1(-tk));
+  // end labels
+  const xi=Math.floor(S.th/D)%360;
+  // torque
+  let tmax=1.2,tmin=-.1;for(const v of bn.T)if(!Number.isNaN(v)){tmax=Math.max(tmax,v+.05);tmin=Math.min(tmin,v-.05)}
+  const Y2=v=>r2[1]-(v-tmin)/(tmax-tmin)*(r2[1]-r2[0]);
+  c.strokeStyle=K.line;c.beginPath();c.moveTo(L,Y2(0));c.lineTo(R,Y2(0));c.stroke();
+  c.setLineDash([2,3]);c.beginPath();c.moveTo(L,Y2(1));c.lineTo(R,Y2(1));c.stroke();c.setLineDash([]);
+  trace(bn.T,r2[0],r2[1],tmin,tmax,K.tq,2.2);
+  c.textAlign='left';c.fillStyle=K.tq;c.fillText('torque',L+4,r2[0]+4);
+  c.textAlign='right';c.fillStyle=K.mut;c.fillText('1',L-4,Y2(1));c.fillText('0',L-4,Y2(0));
+  // halls
+  const rh=(r3[1]-r3[0])/3;
+  for(let k=0;k<3;k++){const y0=r3[0]+k*rh,yH=y0+rh*.15,yL=y0+rh*.8;c.strokeStyle=pc[k];c.lineWidth=1.6;c.beginPath();let pen=false,prev=-1;
+    for(let i=0;i<360;i++){const cd=bn.h[i];if(cd<0){pen=false;continue}const bit=(cd>>(2-k))&1,y=bit?yH:yL,x=X(i);
+      if(!pen){c.moveTo(x,y);pen=true}else{if(bit!==prev)c.lineTo(x,bit?yL:yH);c.lineTo(x,y)}prev=bit;c.lineTo(X(i+1),y)}
+    c.stroke();c.fillStyle=pc[k];c.textAlign='right';c.fillText('H'+'abc'[k],L-4,(yH+yL)/2)}
+  // sector labels (six-step: which phases conduct)
+  if(S.mode==='six'){c.textAlign='center';c.font='11px "IBM Plex Sans",sans-serif';
+    for(let k=0;k<6;k++){let a=((k*60-S.off/D)%360+360)%360;const tg=pairFor(k);c.fillStyle=K.mut;c.fillText(tg,X(a),r2[1]+6)}}
+  // cursor
+  c.strokeStyle=K.ink;c.lineWidth=1.2;c.beginPath();c.moveTo(X(S.th/D),r1[0]);c.lineTo(X(S.th/D),r3[1]);c.stroke();
+  c.font='12px "IBM Plex Sans",sans-serif';c.textAlign='left';c.fillStyle=K.mut;
+  // phase tags at right
+  c.textAlign='left';['A','B','C'].forEach((n,k)=>{const v=[bn.a,bn.b,bn.c][k][359];c.fillStyle=pc[k];c.fillText(n,R+6,Y1(Number.isNaN(v)?0.8-k*.8:v))});
+}
+function pairFor(k){const psi=k*PI/3+PI/2;let p='',m='';PH.forEach((ph,j)=>{const cc=Math.cos(psi-ph);if(cc>.5)p='ABC'[j];if(cc<-.5)m='ABC'[j]});return p+'+'+m+'−'}
+
+/* ---- dynamics plot ---- */
+function drawDyn(){
+  const{c,w,h,d}=fit($('dyn'));c.setTransform(d,0,0,d,0,0);
+  const L=46,R=w-10,hs=S.hist;if(hs.length<2)return;const t1=hs[hs.length-1][0],t0=t1-.4,X=t=>L+(R-L)*(t-t0)/.4;
+  const p1=[10,h*.52],p2=[h*.60,h-22];
+  c.font='12px "IBM Plex Sans",sans-serif';c.textBaseline='middle';
+  const Y1=v=>p1[1]-v/3200*(p1[1]-p1[0]),Y2=v=>p2[1]-(v+.2)/1.4*(p2[1]-p2[0]);
+  c.strokeStyle=K.line;c.lineWidth=1;for(const v of[0,1500,3000]){c.beginPath();c.moveTo(L,Y1(v));c.lineTo(R,Y1(v));c.stroke();c.fillStyle=K.mut;c.textAlign='right';c.fillText(v,L-6,Y1(v))}
+  for(const v of[0,.5,1]){c.beginPath();c.moveTo(L,Y2(v));c.lineTo(R,Y2(v));c.stroke();c.fillStyle=K.mut;c.textAlign='right';c.fillText(v,L-6,Y2(v))}
+  const line=(ix,Y,col,lw,dash)=>{c.strokeStyle=col;c.lineWidth=lw;c.setLineDash(dash||[]);c.beginPath();hs.forEach((r,i)=>{const x=X(r[0]),y=Y(r[ix]);i?c.lineTo(x,y):c.moveTo(x,y)});c.stroke();c.setLineDash([])};
+  line(1,Y1,K.mut,1.5,[5,4]);line(2,Y1,K.ink,2);line(4,Y2,K.tq,1.6);line(3,Y2,K.ink,1.5,[5,4]);
+  c.textAlign='left';c.fillStyle=K.ink;c.fillText('speed, rpm',L+6,p1[0]+6);c.fillStyle=K.tq;c.fillText('torque, p.u.',L+6,p2[0]-2);
+  c.fillStyle=K.mut;c.textAlign='right';c.fillText('now',R,h-8);c.textAlign='left';c.fillText('−0.4 s',L,h-8);
+}
+
+/* ---- Clarke / Park picture ---- */
+function drawPark(){
+  const{c,w,d}=fit($('park'));const s=w/100;c.setTransform(d*s,0,0,d*s,d*w/2,d*w/2);c.lineCap='round';
+  const pc=PC(),G=52;
+  c.setLineDash([1,1.5]);c.lineWidth=.35;PH.forEach((a,k)=>{c.strokeStyle=pc[k];const[x1,y1]=P(46,a),[x2,y2]=P(-46,a);c.beginPath();c.moveTo(x2,y2);c.lineTo(x1,y1);c.stroke();
+    const[lx,ly]=P(43,a+.08);c.fillStyle=pc[k];c.font='600 4px "IBM Plex Sans",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('abc'[k],lx,ly)});c.setLineDash([]);
+  const th=S.th;
+  c.strokeStyle=K.ink;c.lineWidth=.5;for(const[o,n]of[[0,'d'],[PI/2,'q']]){const[x1,y1]=P(44,th+o),[x2,y2]=P(-44,th+o);c.beginPath();c.moveTo(x2,y2);c.lineTo(x1,y1);c.stroke();
+    const[lx,ly]=P(40,th+o-.1);c.fillStyle=K.ink;c.font='italic 600 4.5px "IBM Plex Sans",sans-serif';c.fillText(n,lx,ly)}
+  let x=0,y=0;PH.forEach((a,k)=>{const m=(2/3)*S.i[k]*G,[dx,dy]=P(m,a);if(Math.abs(m)>.4)arrow(c,x,y,x+dx,y+dy,pc[k],1.1,2.6);x+=dx;y+=dy});
+  const[va,vb]=vec(S.i);const[ex,ey]=[va*G,-vb*G];
+  if(Math.hypot(va,vb)>.02){arrow(c,0,0,ex,ey,K.vec,1.6,3.6);
+    const[id,iq]=dqOf(S.i,th);const[dx,dy]=P(id*G,th),[qx,qy]=P(iq*G,th+PI/2);
+    c.setLineDash([1,1]);c.strokeStyle=K.vec;c.lineWidth=.45;c.beginPath();c.moveTo(ex,ey);c.lineTo(dx,dy);c.moveTo(ex,ey);c.lineTo(qx,qy);c.stroke();c.setLineDash([]);
+    c.fillStyle=K.vec;for(const[px,py]of[[dx,dy],[qx,qy]]){c.beginPath();c.arc(px,py,1.1,0,TAU);c.fill()}}
+}
+
+/* ---- readouts ---- */
+const deg=r=>Math.round(r/D);
+function readouts(){
+  const bn=S.bins,ang=tAngle(S.i,S.th),spd=S.w*60/TAU,hz=Math.abs(spd)/60*S.pp;
+  let mn=1e9,mx=-1e9,sum=0,n=0,amn=1e9,amx=-1e9;
+  for(let i=0;i<360;i++){const v=bn.T[i];if(!Number.isNaN(v)){mn=Math.min(mn,v);mx=Math.max(mx,v);sum+=v;n++}const a=bn.ang[i];if(!Number.isNaN(a)){amn=Math.min(amn,a);amx=Math.max(amx,a)}}
+  $('rAng').textContent=Number.isNaN(ang)?'–':deg(ang)+'°';
+  const range=amx>amn?` Over the last turn: ${deg(amn)}° to ${deg(amx)}°.`:'';
+  let t;
+  if(Number.isNaN(ang))t='No current flowing, so no field and no torque.';
+  else if(S.mode==='six')t=Math.abs(S.off)>8*D?'Sensors shifted, so the field jumps too early or late: the sweep is no longer centred on 90°.':'Jumps back to 120° at each commutation, then slides to 60° as the rotor catches up.';
+  else t=Math.abs(Math.abs(deg(ang))-90)<4?'Held at 90°: every amp of current makes torque.':'Not 90°: part of the current only pushes along the magnet and makes no torque.';
+  $('rAngT').textContent=t+range;
+  const mean=n?sum/n:0;
+  if(n>300&&Math.abs(mean)>.03){const r=(mx-mn)/Math.abs(mean)*100;$('rRip').textContent=r.toFixed(r<10?1:0)+' %';
+    $('rRipT').textContent=r<4?'Essentially smooth torque: quiet, no vibration at the commutation rate.':r<25?`Torque dips 6 times per electrical turn (here every ${hz?(1000/(hz*6)).toFixed(1):'–'} ms): felt as vibration and heard as whine.`:'Large dips: misaligned sensors or slow current rise at this speed.'}
+  else{$('rRip').textContent='–';$('rRipT').textContent='Needs one full turn under load to measure.'}
+  if(S.mode==='six'){const b=[S.code>>2&1,S.code>>1&1,S.code&1],k=activeSector(),pr=pairFor(k);
+    $('c3k').innerHTML='Hall code (H<sub>a</sub> H<sub>b</sub> H<sub>c</sub>)';$('rHall').textContent=b.join(' ');
+    $('rHallT').textContent=`Sector ${k+1} of 6: current flows into ${pr[0]} and out of ${pr[2]}; the third phase floats.`+(S.pp>1?` The 6 codes repeat ${S.pp}× per turn.`:'')}
+  else{const[id,iq]=dqOf(S.i,S.th),mm=Math.hypot(id,iq);$('c3k').textContent='Share of current making torque';
+    $('rHall').textContent=mm>.02?Math.round(Math.abs(iq)/mm*100)+' %':'–';
+    $('rHallT').textContent=mm<.02?'No current flowing.':Math.abs(iq)/mm>.98?'All of it: the field sits exactly 90° ahead (i_d ≈ 0).':'Some current points along the magnet (i_d ≠ 0) and only heats the windings.'}
+  $('rSpd').textContent=Math.round(spd)+' rpm';
+  $('rSpdT').textContent=S.mode==='six'?`${6*S.pp} commutations per turn (6 × ${S.pp} pole pair${S.pp>1?'s':''}), ${hz?'one every '+(1000/(hz*6)).toFixed(1)+' ms':'stopped'}. Shorter steps leave less time for current to rise through L/R.`:`Phase currents are sinusoids at ${hz.toFixed(1)} Hz (rpm/60 × ${S.pp} pole pair${S.pp>1?'s':''}); the drive only sees constant i_d and i_q.`;
+  const[id,iq]=dqOf(S.i,S.th);$('vd').textContent=id.toFixed(2);$('vq').textContent=iq.toFixed(2);
+}
+
+/* ---- controls ---- */
+const sl={pp:['pp',v=>v,v=>v],sp:['rpmT',v=>v+' rpm',v=>v],ld:['load',v=>(+v).toFixed(2)+' p.u.',v=>v],of:['off',v=>(v>0?'+':'')+v+'° el.',v=>v*D],ta:['tau',v=>(+v).toFixed(2)+' ms',v=>v*1e-3],idc:['idc',v=>(+v).toFixed(2),v=>v],sl:['slow',v=>v+'×',v=>v]};
+function sync(id){const[k,f,conv]=sl[id],el=$(id);S[k]=conv(+el.value);$(id+'O').textContent=f(el.value)}
+for(const id in sl){$(id).addEventListener('input',()=>{sync(id);if(id==='of'||id==='pp')clearBins()});sync(id)}
+const PRE=[
+  ['Halls correct',{m:'six',sp:900,ld:.5,of:0,ta:.3,idc:0,sl:60},'Two phases conduct at a time. Watch the violet field vector jump 60° (electrical) each time a Hall signal flips, and the torque trace dip to 0.87 between jumps.'],
+  ['Halls 25° late',{m:'six',sp:900,ld:.5,of:-25,ta:.3,idc:0,sl:60},'The Hall sensors are mounted 25° (electrical) off. Commutation now happens late, the torque angle sweeps 85° down to 35°, torque per amp falls and the ripple grows: the controller has to push more current for the same load.'],
+  ['Fast and inductive',{m:'six',sp:2800,ld:.5,of:0,ta:1.2,idc:0,sl:200},'At high speed the 60° steps are short compared with L/R, so current cannot rise and fall in time. The current blocks round off and torque dips at every commutation. More pole pairs make this worse: same rpm, more steps.'],
+  ['i_d = 0',{m:'foc',sp:900,ld:.5,of:0,ta:.3,idc:0,sl:60},'All three phases carry sinusoids. The field vector glides 90° (electrical) ahead of the rotor, the torque trace is flat and the Park view shows i_q constant, i_d zero.'],
+  ['30° encoder error',{m:'foc',sp:900,ld:.5,of:30,ta:.3,idc:0,sl:60},'The encoder is 30° (electrical) off. Torque is still smooth, but the field sits at 120° instead of 90°: only cos 30° = 87 % of the current makes torque, so the drive needs about 15 % more current for the same load.'],
+  ['Fast and inductive',{m:'foc',sp:2800,ld:.5,of:0,ta:1.2,idc:0,sl:200},'Same speed and inductance that hurt six-step. Because FOC regulates i_d and i_q, which are constant in the rotor frame, the lag no longer distorts the currents and torque stays flat.']];
+const MODE={six:{title:'Six-step: Hall sensors',ofL:'Hall sensor offset',note:'Three on/off sensors tell the drive which 60° sector the rotor is in; it switches the matching pair of phases.',pre:'Six-step presets:',desc:'Two phases on at a time, switched by the Hall code. Pick a preset or change the pole pairs.'},
+  foc:{title:'FOC: current control',ofL:'Encoder angle error',note:'A fine angle sensor (or observer) lets the drive hold i_q = torque request and i_d at the value below.',pre:'FOC presets:',desc:'All three phases carry sinusoids that keep the field 90° ahead of the rotor. Pick a preset or change the pole pairs.'}};
+function renderPresets(){$('presets').innerHTML=PRE.map((p,i)=>p[1].m===S.mode?`<button data-p="${i}" aria-pressed="false">${p[0]}</button>`:'').join('');$('presetLbl').textContent=MODE[S.mode].pre}
+function setMode(m,keepDesc){S.mode!==m&&(m==='foc'?S.dq=dqOf(S.i,S.th+S.off):0);S.mode=m;clearBins();const M=MODE[m];
+  $('mSix').setAttribute('aria-pressed',m==='six');$('mFoc').setAttribute('aria-pressed',m==='foc');
+  $('gT').textContent=M.title;$('ofL').textContent=M.ofL;$('gN').textContent=M.note;$('idcW').hidden=m!=='foc';
+  renderPresets();if(!keepDesc)$('pdesc').textContent=M.desc}
+$('mSix').onclick=()=>setMode('six');$('mFoc').onclick=()=>setMode('foc');
+const playLbl=()=>{$('play').textContent=S.play?'Pause':'Play'};$('play').onclick=()=>{S.play=!S.play;playLbl()};playLbl();
+$('restart').onclick=()=>{S.w=0;S.integ=0;S.i=[0,0,0];S.dq=[0,0];clearBins();if(!S.play){S.play=true;playLbl()}};
+function applyPreset(i){const[,v,txt]=PRE[i];setMode(v.m,true);for(const id of['sp','ld','of','ta','idc','sl']){$(id).value=v[id];sync(id)}clearBins();$('pdesc').textContent=txt;
+  document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p==i))}
+$('presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)applyPreset(+b.dataset.p)});
+setMode('six');applyPreset(0);
+
+/* ---- pre-run so the plots are full on first paint (and when reduced motion starts paused) ---- */
+for(let i=0;i<40;i++)step(.004);
+
+let last=performance.now(),fr=0;
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(kAge--<=0){readK();kAge=60}
+  if(S.play)step(dt/S.slow);
+  drawMotor();drawScope();drawDyn();drawPark();
+  if(fr++%6===0)readouts();
+  requestAnimationFrame(loop);
+}
+readK();requestAnimationFrame(loop);
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

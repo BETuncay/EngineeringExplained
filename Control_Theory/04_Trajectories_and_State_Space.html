@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Control theory 4: Trajectories and state space</title>
+<meta name="claude:search" content="Interactive explainer on control theory for electric motor control, part 4 of 4: Trajectories and state space. Live simulations of a small motor with sliders and presets; curves and a rotor drawing replay the response.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#16191d;--muted:#5b6470;--mut:#5b6470;--line:#e3e6ea;--soft:#f5f6f8;--card:#f5f6f8;--head:#1d2126;--vec:#7b3fe4;--ref:#16191d;--pos:#1f6fd1;--spd:#d9711c;--trq:#0b7d64;--err:#d62839;--int:#7b3fe4;--noise:#a3a9b3;--ok:#15803d}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+h1,h2,h3{line-height:1.08;margin:0 0 .4em;font-weight:600}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:19px}
+.c-pos{color:var(--pos);font-weight:600}.c-spd{color:var(--spd);font-weight:600}.c-trq{color:var(--trq);font-weight:600}.c-err{color:var(--err);font-weight:600}.c-int{color:var(--int);font-weight:600}
+header{background:var(--head);color:#eef1f4;padding:30px 0 26px}
+header h1{font-size:clamp(32px,4.6vw,50px);margin-bottom:.25em}
+header p{margin:0 0 10px;color:#b9c0c8}header a{color:#cdb8ff}
+.toc{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px}.toc a{color:#eef1f4}
+.series{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:14px;color:#9aa3ae;margin:0 0 14px}.series a{color:#cdb8ff}.series b{color:#fff;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:13px;color:var(--mut);padding-top:10px;padding-bottom:2px}.legend b{font-weight:600}
+#play{font:600 14px "IBM Plex Sans",sans-serif;border:0;background:var(--ink);color:#fff;border-radius:10px;padding:0 14px;min-height:36px;cursor:pointer}
+.chap{font-size:15px;color:var(--mut);margin:0 0 6px}
+.mem{font-style:italic;color:var(--vec)!important}
+</style>
+</head>
+<body>
+<div id="pal" hidden><span data-c="ref" style="color:var(--ref)"></span><span data-c="pos" style="color:var(--pos)"></span><span data-c="spd" style="color:var(--spd)"></span><span data-c="trq" style="color:var(--trq)"></span><span data-c="err" style="color:var(--err)"></span><span data-c="int" style="color:var(--int)"></span><span data-c="noise" style="color:var(--noise)"></span><span data-c="off" style="color:#6b7280"></span><span data-c="ok" style="color:var(--ok)"></span></div>
+<header><div class="wrap">
+<nav class="series" aria-label="Series"><a href="../index.html">All topics</a> <span>·</span> <a href="01_Feedback_and_PI.html">1 · Feedback and PI</a> <span>→</span> <a href="02_PID_and_Stability.html">2 · PID and stability</a> <span>→</span> <a href="03_Digital_and_Cascade.html">3 · Digital and cascade</a> <span>→</span> <b aria-current="page">4 · Trajectories and state space</b></nav>
+<h1>Trajectories and state space</h1>
+<p>Drag sliders, watch the motor.</p>
+<nav class="toc"><a href="#s7">7 · Trajectories</a><a href="#s8">8 · State space</a></nav>
+</div></header>
+<div class="wrap legend"><b style="color:var(--pos)">blue = position</b><b style="color:var(--spd)">orange = speed</b><b style="color:var(--trq)">green = torque</b><b style="color:var(--err)">red = error / load</b><b style="color:var(--int)">violet = integral / model</b><button id="play" type="button">Pause</button><div class="seg" id="slow"><button type="button" data-v="1" class="on">1×</button><button type="button" data-v=".4">0.4×</button><button type="button" data-v=".15">0.15×</button></div></div>
+<style>.gl{margin:14px 0 0;background:#f5f6f8;border-radius:14px;padding:10px 16px}.gl summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}.gl .loop{font:500 14px "IBM Plex Mono",monospace;margin:6px 0 10px;overflow-x:auto;white-space:nowrap}.gl .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 18px;padding-bottom:6px}.gl .g div{font-size:14px;line-height:1.35}.gl .g b{display:inline-block;min-width:2.2em;font:600 16px "IBM Plex Mono",monospace;color:#7b3fe4}</style><div class="wrap"><details class="gl"><summary>Glossary: G, K, C, T …</summary><div class="loop">r → [ C brain ] → u → [ G motor ] → ω → measured, back to C</div><div class="g"><div><b>G</b> Plant: <span style="color:#5b6470">The motor. Torque in, speed out.</span></div><div><b>K</b> Gain: <span style="color:#5b6470">Speed per torque, once settled.</span></div><div><b>τ</b> Time constant: <span style="color:#5b6470">How slow: time to 63 %.</span></div><div><b>C</b> Controller: <span style="color:#5b6470">The brain: error in, torque out.</span></div><div><b>T</b> Closed loop: <span style="color:#5b6470">All together: target in, speed out.</span></div><div><b>s</b> Rate of change: <span style="color:#5b6470">1/s = add up over time (integral).</span></div><div><b>r</b> Target: <span style="color:#5b6470">What you want.</span></div><div><b>e</b> Error: <span style="color:#5b6470">Target − actual.</span></div><div><b>u</b> Command: <span style="color:#5b6470">The torque the brain asks for.</span></div><div><b>ω</b> Speed: <span style="color:#5b6470">rad/s.</span></div><div><b>θ</b> Position: <span style="color:#5b6470">Angle in rad.</span></div><div><b>Kp Ki Kd</b> Gains: <span style="color:#5b6470">Push now · push for the past · brake on change.</span></div></div></details></div>
+<style>
+section{padding:44px 0;border-top:1px solid var(--line)}
+section .n{display:none}
+.lead{color:#3d444d;max-width:860px;margin:0 0 16px;font-size:17px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:16px;align-items:start}
+.grid2.eq{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:860px){.grid2,.grid2.eq{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border-radius:14px;padding:10px}
+canvas{display:block;width:100%}
+.cap{font-size:13px;color:var(--muted);margin:4px 4px 0}
+.ctrls{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px 22px;margin-top:14px}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--muted)}
+.ctl output{font:500 14px 'IBM Plex Mono',monospace;color:var(--ink);white-space:nowrap}
+.ctl{transition:opacity .2s}
+input[type=range]{width:100%;accent-color:var(--vec);height:32px;margin:2px 0}
+input[type=range]:focus-visible,button:focus-visible{outline:3px solid var(--vec);outline-offset:2px}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid #cfd4da;border-radius:9px;overflow:hidden;margin-top:4px}
+.seg button{border:0;border-right:1px solid #e1e4e8;background:#fff;color:var(--ink);padding:7px 11px;font:500 14px 'IBM Plex Sans',sans-serif;cursor:pointer;min-height:36px}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--ink);color:#fff}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 6px}
+.presets button{border:1px solid #cfd4da;background:#fff;border-radius:999px;padding:7px 14px;font:500 14px 'IBM Plex Sans',sans-serif;cursor:pointer;min-height:38px;color:var(--ink)}
+.presets button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pdesc{margin:0 0 12px;color:#3d444d;font-size:15px;min-height:1.5em}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:18px}
+.card{border-radius:12px;padding:12px 14px;background:var(--bg);border:1px solid var(--line)}
+.card .k{font-size:13px;color:var(--muted)}
+.card .v{font:600 clamp(22px,2.6vw,30px)/1.2 'IBM Plex Mono',monospace;margin:2px 0 4px}
+.card .i{font-size:14px;line-height:1.4}
+.explain{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:22px;margin-top:20px}
+@media(max-width:860px){.explain{grid-template-columns:minmax(0,1fr)}}
+ol.how{margin:6px 0;padding-left:22px}ol.how li{margin:4px 0}
+.formula{background:#f1ecfd;border:0;border-radius:10px;padding:12px 14px;font:15px/1.75 'IBM Plex Mono',monospace;overflow-x:auto;white-space:nowrap}
+.small{font-size:14px;color:var(--muted)}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.diag{overflow-x:auto;margin-bottom:14px}.diag svg{min-width:640px;width:100%;height:auto;display:block}
+</style>
+<style>.cheat{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:10px}.cheat>div{background:var(--card);border-radius:12px;padding:14px 16px}.cheat h3{margin:0 0 4px}.cheat p{margin:4px 0 0;font-size:15px}</style>
+<section id="s7"><div class="wrap">
+<p class="chap">Chapter 7</p>
+<h2><span class="n">7</span>Trajectories: ramp, trapezoid, S-curve</h2>
+<p class="lead">Step → ∞ speed. Ramp → ∞ acceleration. Trapezoid → ∞ jerk. S-curve → smooth. Load sits on a spring.</p>
+<div class="pbox"></div>
+<div class="grid2">
+<div class="panel"><canvas class="mot" style="height:250px"></canvas><p class="cap">Blue = motor. <span class="c-err">Red</span> = the springy load, its deviation drawn 20× larger.</p></div>
+<div class="panel"><canvas class="pl" style="height:110px"></canvas><canvas class="pl" style="height:95px"></canvas><canvas class="pl" style="height:95px"></canvas><canvas class="pl" style="height:95px"></canvas><canvas class="pl" style="height:115px"></canvas></div>
+</div>
+<div class="cbox"></div>
+<div class="cards"></div>
+<div class="explain">
+<div><ol class="how"><li>Step: impossible.</li><li>Ramp: torque impulse.</li><li>Trapezoid: acceleration jumps, kicks resonance.</li><li>S-curve: a bit longer, far less vibration.</li></ol></div>
+<div><div class="formula">Trapezoid: t = d/vmax + vmax/amax<br>S-curve: ≈ + amax/jmax<br>Peak torque ≈ J·amax + b·vmax</div></div>
+</div>
+</div></section>
+<section id="s8"><div class="wrap">
+<p class="chap">Chapter 8</p>
+<h2><span class="n">8</span>State space (optional): state feedback, observer, LQR</h2>
+<p class="lead">Feed back the whole state [θ, ω]. An <span class="c-int">observer</span> estimates what you can't measure cleanly.</p>
+<div class="pbox"></div>
+<div class="grid2">
+<div class="panel"><canvas class="pp" style="height:210px"></canvas><canvas class="sp" style="height:170px"></canvas><p class="cap">Top: state trajectory (θ, ω). Bottom: controller poles ×, <span class="c-int">observer poles ○</span>.</p></div>
+<div class="panel"><canvas class="pl" style="height:150px"></canvas><canvas class="pl" style="height:150px"></canvas><canvas class="pl" style="height:130px"></canvas></div>
+</div>
+<div class="cbox"></div>
+<div class="cards"></div>
+<div class="explain">
+<div><ol class="how"><li>Model: ẋ = A·x + B·u.</li><li>u = k1·(r − θ) − k2·ω (= PD).</li><li>Pole placement or LQR picks K.</li><li>Observer: 3–10× faster than the loop.</li></ol></div>
+<div><div class="formula">A = [0 1; 0 −1/τ],&nbsp;&nbsp;B = [0; K/τ]<br>u = −K·x + k1·r<br>x̂' = A·x̂ + B·u + L·(y − θ̂)<br>J = ∫ (q·e² + r·u²) dt</div></div>
+</div>
+</div></section>
+<section id="cheat"><div class="wrap"><h2>Cheat sheet</h2><div class="cheat"><div><h3>Trapezoid</h3><p>Limits speed and acceleration (torque). Jerk is infinite.</p><p class="mem">Torque-limited, kicks.</p></div><div><h3>S-curve</h3><p>Limits jerk too. Slightly longer, far less vibration.</p><p class="mem">Smooth in, smooth out.</p></div><div><h3>State feedback</h3><p>u = −K·x. For a motor: PD in disguise.</p><p class="mem">Feed back everything.</p></div><div><h3>Observer / LQR</h3><p>Estimate what you can't measure; let a cost pick the gains.</p><p class="mem">Model fills the gaps.</p></div></div><p style="margin-top:26px"><a href="../index.html" style="color:var(--vec)">← All topics</a></p></div></section>
+
+<footer class="wrap" style="padding:18px 20px 40px;font-size:13px;color:var(--mut)">Simplified model, illustrative values: K = 20 rad/s per N·m, τ = 0.25 s (J = 0.0125 kg·m², b = 0.05 N·m·s). Rules of thumb (5–10× loop ratio, 45–60° phase margin) are starting points, not laws.</footer>
+<script>
+{
+
+'use strict';
+const $=s=>document.querySelector(s);
+const K0=20,TAU0=.25,J0=TAU0/K0,B0=1/K0,VS=.1;
+const FONT="'IBM Plex Sans', system-ui, sans-serif";
+const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+const C={};
+document.querySelectorAll('#pal span').forEach(s=>C[s.dataset.c]=getComputedStyle(s).color);
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(r){let u=0;while(u===0)u=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*r());}
+const ix=(d,tp)=>clamp(Math.round(tp/d.dt),0,d.t.length-1);
+const at=(d,key,t)=>d[key][ix(d,t)];
+const fnum=v=>String(+(+v).toPrecision(3));
+function range(arrs,o={}){const zero=o.zero!==false,pad=o.pad??.08,min=o.min??1e-6;let a=Infinity,b=-Infinity;for(const y of arrs)for(const v of y){if(v===v&&isFinite(v)){if(v<a)a=v;if(v>b)b=v;}}if(!isFinite(a)){a=0;b=1;}if(zero){a=Math.min(a,0);b=Math.max(b,0);}if(b-a<min){const m=(a+b)/2;a=m-min/2;b=m+min/2;}const p=(b-a)*pad;a-=p;b+=p;if(o.lo!=null)a=Math.max(a,o.lo);if(o.hi!=null)b=Math.min(b,o.hi);return[a,b];}
+function maxAbs(y,from=0,to=y.length){let m=0;for(let i=from;i<to;i++)if(Math.abs(y[i])>m)m=Math.abs(y[i]);return m;}
+function rms(y,from,to){let s=0,m=0,n=0;for(let i=from;i<to;i++){m+=y[i];n++;}m/=n||1;for(let i=from;i<to;i++)s+=(y[i]-m)**2;return Math.sqrt(s/(n||1));}
+
+function fit(cv){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1,w=Math.max(1,Math.round(r.width*d)),h=Math.max(1,Math.round(r.height*d));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,r.width,r.height);return{g,w:r.width,h:r.height};}
+function ticks(a,b,n){if(!(b>a))return[a];const s0=(b-a)/n,m=Math.pow(10,Math.floor(Math.log10(s0))),f=s0/m,s=(f<1.5?1:f<3?2:f<7?5:10)*m,o=[];for(let v=Math.ceil(a/s-1e-9)*s;v<=b+1e-9*s;v+=s)o.push(Math.abs(v)<s*1e-6?0:v);return o;}
+
+function plot(cv,o){
+ const {g,w,h}=fit(cv);
+ const L=44,R=10,T=6,B=o.xlab===false?6:20,pw=w-L-R,ph=h-T-B;
+ const t0=o.t0??0,t1=o.t1,y0=o.y0,y1=o.y1,lg=o.xlog,l0=lg?Math.log10(t0):0,l1=lg?Math.log10(t1):0;
+ const X=lg?t=>L+(Math.log10(t)-l0)/(l1-l0)*pw:t=>L+(t-t0)/(t1-t0)*pw;
+ const Y=y=>T+(1-(y-y0)/(y1-y0))*ph;
+ g.font='11px '+FONT;g.lineWidth=1;g.strokeStyle='#eceef1';g.fillStyle='#7d858f';g.textAlign='right';g.textBaseline='middle';
+ for(const v of(o.yticks||ticks(y0,y1,ph<90?2:4))){const y=Y(v);g.beginPath();g.moveTo(L,y);g.lineTo(L+pw,y);g.stroke();g.fillText(fnum(v),L-5,y);}
+ let xt;if(lg){xt=[];for(let e=Math.ceil(l0);e<=l1;e++)xt.push(Math.pow(10,e));}else xt=ticks(t0,t1,pw<360?4:7);
+ g.textBaseline='top';
+ xt.forEach((v,k)=>{const x=X(v);g.beginPath();g.moveTo(x,T);g.lineTo(x,T+ph);g.stroke();if(o.xlab!==false){const last=k===xt.length-1;g.textAlign=last&&x>L+pw-30?'right':'center';g.fillText(fnum(v)+(last?(o.xu??' s'):''),last&&x>L+pw-30?L+pw:x,T+ph+4);}});
+ if(o.bands)for(const b of o.bands){const ya=Y(Math.min(b.hi,y1)),yb=Y(Math.max(b.lo,y0));if(yb>ya){g.fillStyle=b.c;g.fillRect(L,ya,pw,yb-ya);}}
+ if(y0<0&&y1>0){g.strokeStyle='#b9bec6';g.beginPath();g.moveTo(L,Y(0));g.lineTo(L+pw,Y(0));g.stroke();}
+ g.strokeStyle='#d5d9de';g.strokeRect(L+.5,T+.5,pw-1,ph-1);
+ g.save();g.beginPath();g.rect(L,T,pw,ph);g.clip();
+ const sp=y1-y0,dots=[];let off=false;
+ for(const s of o.series){const t=s.t||o.t,y=s.y,n=Math.min(t.length,y.length);if(!n)continue;
+  let lim=s.lim;if(lim==null&&o.play!=null&&!s.static){const dts=(t[n-1]-t[0])/(n-1);lim=clamp(Math.round((o.play-t[0])/dts),0,n-1);}
+  const path=m=>{g.beginPath();let pv=null;for(let i=0;i<=m;i++){const v=y[i];if(v!==v){pv=null;continue;}const px=X(t[i]),py=Y(clamp(v,y0-sp,y1+sp));if(pv===null)g.moveTo(px,py);else{if(s.step)g.lineTo(px,pv);g.lineTo(px,py);}pv=py;}g.stroke();};
+  g.strokeStyle=s.c;g.lineWidth=s.w||2;g.setLineDash(s.dash||[]);g.lineJoin='round';
+  if(lim!=null){g.globalAlpha=.2;path(n-1);g.globalAlpha=1;path(lim);if(!s.nodot)dots.push([t[lim],y[lim],s.c]);}else path(n-1);
+  g.setLineDash([]);
+  if(s.note&&!off)for(let i=0;i<n;i++){if(y[i]>y1||y[i]<y0){off=true;break;}}
+ }
+ if(o.play!=null){const x=X(o.play);g.strokeStyle='rgba(31,35,40,.28)';g.lineWidth=1;g.beginPath();g.moveTo(x,T);g.lineTo(x,T+ph);g.stroke();}
+ for(const [dx,dv,dc] of dots){if(dv!==dv)continue;g.fillStyle=dc;g.beginPath();g.arc(X(dx),Y(clamp(dv,y0,y1)),3.6,0,7);g.fill();}
+ if(o.extra)o.extra(g,X,Y);
+ g.restore();
+ g.font='600 12px '+FONT;g.textBaseline='top';g.textAlign='left';let lx=L+6;
+ for(const l of(o.labels||[])){const tw=g.measureText(l[0]).width;if(lx+tw>L+pw)break;g.fillStyle='rgba(255,255,255,.88)';g.fillRect(lx-3,T+2,tw+6,16);g.fillStyle=l[1];g.fillText(l[0],lx,T+4);lx+=tw+12;}
+ if(off){g.textAlign='right';g.fillStyle=C.err;g.font='600 11px '+FONT;g.fillStyle='rgba(255,255,255,.88)';const tx='spikes off the scale = "infinite"',tw=g.measureText(tx).width;g.fillRect(L+pw-tw-10,T+ph-19,tw+6,15);g.fillStyle=C.err;g.fillText(tx,L+pw-7,T+ph-17);}
+}
+
+function drawMotor(cv,o){
+ const {g,w,h}=fit(cv);const items=o.text||[];g.font='600 13px '+FONT;
+ const tw=items.reduce((s,it)=>s+g.measureText(it[0]).width+14,0);const rows=tw>w-8?items.length:1,th=rows*18+8;
+ const R=Math.max(20,Math.min(w/2,(h-th)/2)-28),cx=w/2,cy=(h-th)/2+4;
+ const arc=(val,max,col,rad)=>{const f=clamp(Math.abs(val)/max,0,1);if(f<.01)return;const dir=val>0?1:-1,a0=-Math.PI/2,a1=a0-dir*f*Math.PI*.95;
+  g.strokeStyle=col;g.lineWidth=5;g.lineCap='round';g.beginPath();g.arc(cx,cy,rad,a0,a1,dir>0);g.stroke();
+  const ex=cx+Math.cos(a1)*rad,ey=cy+Math.sin(a1)*rad,tx=dir>0?Math.sin(a1):-Math.sin(a1),ty=dir>0?-Math.cos(a1):Math.cos(a1);
+  g.fillStyle=col;g.beginPath();g.moveTo(ex+tx*10,ey+ty*10);g.lineTo(ex-ty*6,ey+tx*6);g.lineTo(ex+ty*6,ey-tx*6);g.closePath();g.fill();};
+ g.fillStyle='#eef0f3';g.beginPath();g.arc(cx,cy,R+10,0,7);g.fill();g.strokeStyle='#c9ced6';g.lineWidth=1;g.stroke();
+ for(let k=0;k<12;k++){const a=k*Math.PI/6;g.beginPath();g.moveTo(cx+Math.cos(a)*(R+3),cy+Math.sin(a)*(R+3));g.lineTo(cx+Math.cos(a)*(R+9),cy+Math.sin(a)*(R+9));g.stroke();}
+ if(o.trq!=null)arc(o.trq,o.tmax,C.trq,R+19);
+ if(o.tl)arc(-o.tl,o.tmax,C.err,R+19);
+ const ph=-Math.PI/2-o.ang;
+ g.fillStyle='#fff';g.strokeStyle='#9aa1aa';g.lineWidth=1.5;g.beginPath();g.arc(cx,cy,R,0,7);g.fill();g.stroke();
+ g.strokeStyle='#dde1e6';g.lineWidth=7;g.lineCap='round';for(let k=0;k<3;k++){const a=ph+k*2*Math.PI/3+Math.PI/3;g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(a)*R*.78,cy+Math.sin(a)*R*.78);g.stroke();}
+ if(o.ref!=null&&o.ref===o.ref){const a=-Math.PI/2-o.ref;g.setLineDash([5,4]);g.strokeStyle=C.ref;g.lineWidth=2;g.lineCap='butt';g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(a)*(R+9),cy+Math.sin(a)*(R+9));g.stroke();g.setLineDash([]);}
+ if(o.load!=null){const a=-Math.PI/2-o.load;g.strokeStyle=C.err;g.lineWidth=2;g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(a)*(R+6),cy+Math.sin(a)*(R+6));g.stroke();g.fillStyle=C.err;g.beginPath();g.arc(cx+Math.cos(a)*(R+6),cy+Math.sin(a)*(R+6),5,0,7);g.fill();}
+ g.strokeStyle=C.pos;g.lineWidth=5;g.lineCap='round';g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(ph)*(R-6),cy+Math.sin(ph)*(R-6));g.stroke();
+ g.fillStyle='#23272d';g.beginPath();g.arc(cx,cy,5,0,7);g.fill();
+ g.font='600 13px '+FONT;g.textBaseline='middle';
+ if(rows===1){let x=(w-tw)/2+7;for(const it of items){g.fillStyle=it[1];g.textAlign='left';g.fillText(it[0],x,h-th/2);x+=g.measureText(it[0]).width+14;}}
+ else items.forEach((it,k)=>{g.fillStyle=it[1];g.textAlign='center';g.fillText(it[0],w/2,h-th+13+k*18);});
+}
+
+function drawS(cv,poles,obs){
+ const {g,w,h}=fit(cv);const all=poles.concat(obs||[]);let R=4,Rr=0;for(const p of all){R=Math.max(R,Math.abs(p[0])*1.15,Math.abs(p[1])*1.15);Rr=Math.max(Rr,p[0]*1.3);}Rr=Math.max(Rr,.3*R);
+ const pad=12,pw=w-2*pad,ph=h-2*pad,sc=Math.min(pw/(R+Rr),ph/(2*R)),lx=pad+(pw-(R+Rr)*sc)/2,ox=lx+R*sc,oy=h/2;
+ const X=x=>ox+x*sc,Y=y=>oy-y*sc;
+ g.fillStyle='rgba(21,128,61,.07)';g.fillRect(X(-R),Y(R),R*sc,2*R*sc);g.fillStyle='rgba(220,38,38,.07)';g.fillRect(ox,Y(R),Rr*sc,2*R*sc);
+ g.strokeStyle='#b9bec6';g.lineWidth=1;g.beginPath();g.moveTo(X(-R),oy);g.lineTo(X(Rr),oy);g.moveTo(ox,Y(R));g.lineTo(ox,Y(-R));g.stroke();
+ const an=Math.acos(.7);g.setLineDash([3,3]);g.strokeStyle='#c2c7ce';g.beginPath();g.moveTo(ox,oy);g.lineTo(X(-R*Math.cos(an)),Y(R*Math.sin(an)));g.moveTo(ox,oy);g.lineTo(X(-R*Math.cos(an)),Y(-R*Math.sin(an)));g.stroke();g.setLineDash([]);
+ g.font='11px '+FONT;g.textBaseline='top';g.textAlign='left';g.fillStyle=C.ok;g.fillText('stable',X(-R)+4,Y(R)+3);g.fillStyle='#7d858f';g.textAlign='right';g.fillText('Re →',X(Rr)-3,oy+3);g.textAlign='left';g.fillText('Im',ox+4,Y(R)+3);
+ g.fillText('−'+fnum(R),X(-R)+2,oy+3);
+ g.lineWidth=2.5;g.strokeStyle=C.pos;for(const p of poles){const x=X(p[0]),y=Y(p[1]);g.beginPath();g.moveTo(x-6,y-6);g.lineTo(x+6,y+6);g.moveTo(x+6,y-6);g.lineTo(x-6,y+6);g.stroke();}
+ g.strokeStyle=C.int;for(const p of(obs||[])){g.beginPath();g.arc(X(p[0]),Y(p[1]),6,0,7);g.stroke();}
+}
+
+function polyRoots(c){const n=c.length-1;if(n<1)return[];const a=c.map(v=>v/c[0]);const rad=1+Math.max(...a.slice(1).map(Math.abs));const zr=[],zi=[];
+ for(let k=0;k<n;k++){const an=2*Math.PI*k/n+.4;zr.push(rad*Math.cos(an));zi.push(rad*Math.sin(an));}
+ for(let it=0;it<800;it++){let md=0;for(let i=0;i<n;i++){let pr=1,pi=0;for(let k=1;k<=n;k++){const t=pr*zr[i]-pi*zi[i];pi=pr*zi[i]+pi*zr[i];pr=t+a[k];}
+  let dr=1,di=0;for(let j=0;j<n;j++){if(j===i)continue;const xr=zr[i]-zr[j],xi=zi[i]-zi[j],t=dr*xr-di*xi;di=dr*xi+di*xr;dr=t;}
+  const den=dr*dr+di*di||1e-30,qr=(pr*dr+pi*di)/den,qi=(pi*dr-pr*di)/den;zr[i]-=qr;zi[i]-=qi;md=Math.max(md,Math.hypot(qr,qi));}
+  if(md<1e-12)break;}
+ return zr.map((r,i)=>[r,Math.abs(zi[i])<1e-6*Math.max(1,Math.abs(r))?0:zi[i]]);}
+const fmtPoles=ps=>ps.map(p=>p[1]===0?fnum(p[0]):(fnum(p[0])+(p[1]>0?' + ':' − ')+fnum(Math.abs(p[1]))+'j')).join(',  ');
+
+function profile(type,d,vmax,amax,jmax,dt,t0,N){
+ const v=new Float64Array(N),i0=Math.round(t0/dt);
+ if(type==='step'){if(i0<N)v[i0]=d/dt;}
+ else if(type==='ramp'){const n=Math.floor(d/vmax/dt);for(let k=0;k<n&&i0+k<N;k++)v[i0+k]=vmax;if(i0+n<N)v[i0+n]=(d-n*vmax*dt)/dt;}
+ else{let ta=vmax/amax,vp=vmax,tc;if(d<vmax*vmax/amax){ta=Math.sqrt(d/amax);vp=amax*ta;tc=0;}else tc=(d-vmax*vmax/amax)/vmax;const tt=2*ta+tc;
+  for(let k=i0;k<N;k++){const t=(k-i0+.5)*dt;v[k]=t<ta?amax*t:t<ta+tc?vp:t<tt?Math.max(0,amax*(tt-t)):0;}
+  if(type==='scurve'){const n=Math.max(1,Math.round(amax/jmax/dt)),s=new Float64Array(N+1);for(let k=0;k<N;k++)s[k+1]=s[k]+v[k];for(let k=0;k<N;k++)v[k]=(s[k+1]-s[Math.max(0,k+1-n)])/n;}}
+ const p=new Float64Array(N),a=new Float64Array(N),j=new Float64Array(N);let acc=0;
+ for(let k=0;k<N;k++){acc+=v[k]*dt;p[k]=acc;a[k]=k?(v[k]-v[k-1])/dt:0;j[k]=k?(a[k]-a[k-1])/dt:0;}
+ return{p,v,a,j};}
+function pdur(type,d,vmax,amax,jmax){if(type==='step')return 0;if(type==='ramp')return d/vmax;const tt=d<vmax*vmax/amax?2*Math.sqrt(d/amax):d/vmax+vmax/amax;return type==='scurve'?tt+amax/jmax:tt;}
+
+function cascade(p){
+ const dt=p.dt,N=Math.round(p.T/dt)+1,dec=p.dec||1,Kpv=p.wv*TAU0/K0,Kiv=Kpv/TAU0,ai=1-Math.exp(-p.wi*dt),m=1+(p.merr||0);
+ const prof=p.mode==='position'?profile(p.ptype||'trap',p.d,p.vmax,p.amax,1e9,dt,p.t0,N):null;
+ let th=0,w=0,Tq=0,I=0;const o={dt:dt*dec,t:[],th:[],w:[],T:[],thr:[],wr:[],Tff:[],Tc:[]};
+ for(let i=0;i<N;i++){const t=i*dt,TL=t>=p.tL?p.load:0;let Tc,wr=NaN,thr=NaN,tff=0;
+  if(p.mode==='torque')Tc=t>=p.t0?p.target:0;
+  else{let wc;
+   if(p.mode==='position'){thr=prof.p[i];const vr=prof.v[i],ar=prof.a[i];wc=p.wp*(thr-th)+(p.ff!=='none'?vr:0);if(p.ff==='va')tff=m*(J0*ar+B0*vr);}
+   else wc=t>=p.t0?p.target:0;
+   wr=wc;const e=wc-w,uu=Kpv*e+I+tff;Tc=clamp(uu,-p.umax,p.umax);
+   if(!(uu!==Tc&&Math.sign(e)===Math.sign(uu)))I+=Kiv*e*dt;}
+  Tc=clamp(Tc,-p.umax,p.umax);
+  if(i%dec===0){o.t.push(t);o.th.push(th);o.w.push(w);o.T.push(Tq);o.thr.push(thr);o.wr.push(wr);o.Tff.push(tff);o.Tc.push(Tc);}
+  Tq+=(Tc-Tq)*ai;w+=dt*(-w+K0*(Tq-TL))/TAU0;th+=w*dt;}
+ return o;}
+
+
+const W=[];
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.target._w)e.target._w.visible=e.isIntersecting;}),{rootMargin:'150px'});
+function widget(w){W.push(w);w.visible=false;w.el._w=w;io.observe(w.el);w.compute();}
+function ui(w,k,fromInput){const u=w.ui[k],v=w.p[k];if(u.seg){u.seg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===String(v)));return;}
+ if(!fromInput)u.inp.value=u.d.log?1000*Math.log(v/u.d.min)/Math.log(u.d.max/u.d.min):v;u.out.textContent=u.d.fmt?u.d.fmt(v):String(v);}
+function controls(host,w,defs){const box=document.createElement('div');box.className='ctrls';host.appendChild(box);w.p=w.p||{};w.ui=w.ui||{};
+ for(const d of defs){const c=document.createElement('div');c.className='ctl';w.p[d.k]=d.v;
+  if(d.seg){c.innerHTML='<label><span></span></label><div class="seg"></div>';c.querySelector('span').textContent=d.label;const sg=c.querySelector('.seg');
+   for(const [v,t] of d.seg){const b=document.createElement('button');b.type='button';b.textContent=t;b.dataset.v=v;b.onclick=()=>{w.p[d.k]=v;ui(w,d.k);w.compute();};sg.appendChild(b);}
+   w.ui[d.k]={seg:sg,d,box:c};}
+  else{c.innerHTML='<label><span></span><output></output></label><input type="range">';c.querySelector('span').textContent=d.label;const inp=c.querySelector('input');
+   if(d.log){inp.min=0;inp.max=1000;inp.step=1;}else{inp.min=d.min;inp.max=d.max;inp.step=d.step;}
+   inp.setAttribute('aria-label',d.label);
+   inp.oninput=()=>{w.p[d.k]=d.log?d.min*Math.pow(d.max/d.min,inp.value/1000):+inp.value;ui(w,d.k,true);w.compute();};
+   w.ui[d.k]={inp,out:c.querySelector('output'),d,box:c};}
+  box.appendChild(c);ui(w,d.k);}
+ w.set=vals=>{Object.assign(w.p,vals);for(const k in w.ui)ui(w,k);w.compute();};}
+function presets(host,w,list){const bar=document.createElement('div');bar.className='presets';const desc=document.createElement('p');desc.className='pdesc';host.appendChild(bar);host.appendChild(desc);
+ list.forEach((p,j)=>{const b=document.createElement('button');b.type='button';b.textContent=p[0];if(!j)b.classList.add('on');b.onclick=()=>{bar.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');desc.textContent=p[2];w.set(p[1]);};bar.appendChild(b);});
+ desc.textContent=list[0][2];}
+function cards(host,n){const out=[];for(let i=0;i<n;i++){const c=document.createElement('div');c.className='card';c.innerHTML='<div class="k"></div><div class="v"></div><div class="i"></div>';host.appendChild(c);out.push(c);}return out;}
+function sc(c,k,v,i,col){c.children[0].textContent=k;c.children[1].textContent=v;c.children[1].style.color=col||'';c.children[2].textContent=i;}
+const fade=(w,k,on)=>{w.ui[k].box.style.opacity=on?1:.38;};
+const loadLine=(tL,label)=>(g,X)=>{const x=X(tL);g.strokeStyle=C.err;g.lineWidth=1.2;g.setLineDash([3,3]);g.beginPath();g.moveTo(x,0);g.lineTo(x,2000);g.stroke();g.setLineDash([]);if(label){g.fillStyle=C.err;g.font='600 11px '+FONT;g.textAlign='left';g.textBaseline='top';g.fillText(label,x+4,24);}};
+
+
+{
+{
+const root=$('#s7'),w={el:root,T:1.6};
+const mot=root.querySelector('.mot'),cv=root.querySelectorAll('.pl');
+controls(root.querySelector('.cbox'),w,[
+ {k:'type',label:'Profile',seg:[['step','Step'],['ramp','Ramp'],['trap','Trapezoid'],['scurve','S-curve']],v:'trap'},
+ {k:'d',label:'Distance',min:1,max:12,step:.5,v:6,fmt:v=>v+' rad'},
+ {k:'vmax',label:'Max speed',min:2,max:40,step:1,v:15,fmt:v=>v+' rad/s'},
+ {k:'amax',label:'Max acceleration',min:20,max:500,log:true,v:100,fmt:v=>v.toFixed(0)+' rad/s²'},
+ {k:'jmax',label:'Max jerk (S-curve)',min:200,max:20000,log:true,v:1000,fmt:v=>v.toFixed(0)+' rad/s³'},
+ {k:'fr',label:'Load resonance',min:2,max:30,step:.5,v:8,fmt:v=>v+' Hz'}]);
+presets(root.querySelector('.pbox'),w,[
+ ['Trapezoid',{type:'trap'},'Acceleration jumps: infinite jerk at four corners. Each jump kicks the springy load.'],
+ ['S-curve',{type:'scurve'},'Jerk is limited, acceleration ramps. Slightly longer, much less ringing after the move.'],
+ ['Ramp',{type:'ramp'},'Speed jumps: an acceleration impulse that no real motor can deliver.'],
+ ['Step',{type:'step'},'Position jumps: infinite speed. The drive would saturate and the load swings hard.']]);
+const cs=cards(root.querySelector('.cards'),4);
+w.compute=function(){const P=w.p,dt=.001,t0=.1,dur=pdur(P.type,P.d,P.vmax,P.amax,P.jmax);w.T=Math.max(1.4,t0+dur+.8);const N=Math.round(w.T/dt)+1;
+ const pr=profile(P.type,P.d,P.vmax,P.amax,P.jmax,dt,t0,N),wr=2*Math.PI*P.fr,zr=.03;let x=0,xv=0;
+ const d={dt,t:[],p:Array.from(pr.p),v:Array.from(pr.v),a:Array.from(pr.a),j:Array.from(pr.j),ld:[],vib:[]};
+ for(let k=0;k<N;k++){d.t.push(k*dt);const th=pr.p[k],acc=wr*wr*(th-x)+2*zr*wr*(pr.v[k]-xv);xv+=acc*dt;x+=xv*dt;d.ld.push(x);d.vib.push((x-th)*1000);}
+ const ie=ix(d,t0+dur+.05),res=maxAbs(d.vib,ie),mv=maxAbs(d.vib)||1;d.yV=[-mv*1.15,mv*1.15];w.d=d;fade(w,'jmax',P.type==='scurve');fade(w,'amax',P.type==='trap'||P.type==='scurve');fade(w,'vmax',P.type!=='step');
+ const inf=P.type==='step'||P.type==='ramp';const vp=maxAbs(d.v),ap=maxAbs(d.a);
+ sc(cs[0],'Move time',(dur*1000).toFixed(0)+' ms',P.type==='scurve'?'+'+(1000*P.amax/P.jmax).toFixed(0)+' ms compared with the trapezoid.':P.type==='step'?'Zero, on paper only.':'',C.ref);
+ sc(cs[1],'Peak torque (J·a + b·v)',inf?'∞':(J0*ap+B0*vp).toFixed(2)+' N·m',inf?'A real drive saturates and falls behind the profile.':'J·amax = '+(J0*P.amax).toFixed(2)+' N·m: set amax from the torque you have.',C.trq);
+ sc(cs[2],'Peak jerk',P.type==='scurve'?maxAbs(d.j).toFixed(0)+' rad/s³':'∞',P.type==='scurve'?'Limited: torque rises smoothly.':'Torque changes instantly: a hammer blow for the mechanics.',C.int);
+ sc(cs[3],'Vibration after the move',res.toFixed(1)+' mrad',P.type==='scurve'?'Low: the smooth acceleration hardly excites the '+P.fr+' Hz resonance.':P.type==='trap'?'The four acceleration corners excite the resonance. Try S-curve.':'Large: the load keeps swinging.',C.err);};
+w.draw=function(tp){const d=w.d,i=ix(d,tp),P=w.p,T=w.T;
+ drawMotor(mot,{ang:d.p[i],ref:P.d,load:d.p[i]+clamp(20*d.vib[i]/1000,-1.2,1.2),text:[['θ = '+d.p[i].toFixed(2)+' rad',C.pos],['load off by '+d.vib[i].toFixed(1)+' mrad',C.err]]});
+ plot(cv[0],{t:d.t,t1:T,y0:-.05*P.d,y1:1.15*P.d,play:tp,xlab:false,series:[{y:d.ld,c:C.err,w:1.2},{y:d.p,c:C.pos}],labels:[['position (rad)',C.pos],['load',C.err]]});
+ plot(cv[1],{t:d.t,t1:T,y0:-.1*P.vmax,y1:1.3*P.vmax,play:tp,xlab:false,series:[{y:d.v,c:C.spd,note:true}],labels:[['speed (rad/s)',C.spd]]});
+ plot(cv[2],{t:d.t,t1:T,y0:-1.3*P.amax,y1:1.3*P.amax,play:tp,xlab:false,series:[{y:d.a,c:C.trq,note:true}],labels:[['acceleration ∝ torque',C.trq]]});
+ plot(cv[3],{t:d.t,t1:T,y0:-1.3*P.jmax,y1:1.3*P.jmax,play:tp,xlab:false,series:[{y:d.j,c:C.int,w:1.5,note:true}],labels:[['jerk',C.int]]});
+ plot(cv[4],{t:d.t,t1:T,y0:d.yV[0],y1:d.yV[1],play:tp,series:[{y:d.vib,c:C.err,w:1.5}],labels:[['load − motor (mrad)',C.err]]});};
+widget(w);
+}
+
+}
+
+{
+{
+const root=$('#s8'),w={el:root,T:2};
+const ppc=root.querySelector('.pp'),spc=root.querySelector('.sp'),[c1,c2,c3]=root.querySelectorAll('.pl');
+controls(root.querySelector('.cbox'),w,[
+ {k:'mode',label:'Choose the gains by',seg:[['pp','Pole placement'],['lqr','LQR']],v:'pp'},
+ {k:'wn',label:'Desired ωn',min:2,max:40,step:.5,v:10,fmt:v=>v+' rad/s'},
+ {k:'z',label:'Desired ζ',min:.2,max:1.5,step:.05,v:.7,fmt:v=>v.toFixed(2)},
+ {k:'q',label:'LQR weight q (error vs. torque)',min:.1,max:1000,log:true,v:2,fmt:v=>fnum(v)},
+ {k:'fb',label:'ω for feedback comes from',seg:[['true','Ideal sensor'],['obs','Observer'],['diff','Differentiating θ']],v:'obs'},
+ {k:'wo',label:'Observer speed ωo',min:5,max:300,log:true,v:60,fmt:v=>v.toFixed(0)+' rad/s'},
+ {k:'noise',label:'Position sensor noise',min:0,max:.006,step:.0002,v:.002,fmt:v=>(v*1000).toFixed(1)+' mrad'}]);
+presets(root.querySelector('.pbox'),w,[
+ ['Observer',{mode:'pp',wn:10,z:.7,fb:'obs',wo:60,noise:.002},'Only a noisy angle is measured. The observer gives a smooth speed estimate; the response matches the ideal one.'],
+ ['Raw derivative',{mode:'pp',wn:10,z:.7,fb:'diff',noise:.002},'Speed from (θ[k] − θ[k−1])/dt: the noise is divided by 1 ms and the torque becomes noise.'],
+ ['Ideal sensors',{mode:'pp',wn:10,z:.7,fb:'true',noise:.002},'Both states measured perfectly. The reference case.'],
+ ['LQR, high q',{mode:'lqr',q:100,fb:'obs',wo:150,noise:.002},'Error is expensive, torque is cheap: LQR picks large gains and a fast response, up to the torque limit.']]);
+const cs=cards(root.querySelector('.cards'),4);
+function lqr(q){const dt=.002,a12=dt,a22=1-dt/TAU0,b2=dt*K0/TAU0,Q11=q*dt,R=dt;let p11=Q11,p12=0,p22=0,k1=0,k2=0;
+ for(let it=0;it<40000;it++){const pb1=p12*b2,pb2=p22*b2,S=R+b2*pb2,v1=pb1,v2=a12*pb1+a22*pb2,pa12=p11*a12+p12*a22,pa22=p12*a12+p22*a22;
+  const n11=p11,n12=pa12,n22=a12*pa12+a22*pa22,q11=Q11+n11-v1*v1/S,q12=n12-v1*v2/S,q22=n22-v2*v2/S;
+  const dl=Math.abs(q11-p11)+Math.abs(q12-p12)+Math.abs(q22-p22);p11=q11;p12=q12;p22=q22;k1=v1/S;k2=v2/S;if(dl<1e-13*(1+Math.abs(p11)))break;}
+ return[k1,k2];}
+w.compute=function(){const P=w.p;let k1,k2;
+ if(P.mode==='pp'){k1=P.wn*P.wn*TAU0/K0;k2=(2*P.z*P.wn-1/TAU0)*TAU0/K0;}else[k1,k2]=lqr(P.q);
+ const a1=(1+K0*k2)/TAU0,a0=K0*k1/TAU0,poles=polyRoots([1,a1,a0]),l1=2*P.wo-1/TAU0,l2=P.wo*P.wo-l1/TAU0,obs=polyRoots([1,l1+1/TAU0,l1/TAU0+l2]);
+ fade(w,'wn',P.mode==='pp');fade(w,'z',P.mode==='pp');fade(w,'q',P.mode==='lqr');fade(w,'wo',P.fb==='obs');fade(w,'noise',P.fb!=='true');
+ const dt=.001,N=Math.round(w.T/dt)+1,R=rng(11),umax=10;let th=0,om=0,xh=0,wh=0,yp=0;
+ const d={dt,t:[],th:[],om:[],wf:[],u:[],r:[],xh:[],wh:[]};
+ for(let i=0;i<N;i++){const t=i*dt,r=t>=.1?1:0,y=th+P.noise*gauss(R);let tf,wf;
+  if(P.fb==='true'){tf=th;wf=om;}else if(P.fb==='obs'){tf=xh;wf=wh;}else{tf=y;wf=i?(y-yp)/dt:0;}yp=y;
+  const u=clamp(k1*(r-tf)-k2*wf,-umax,umax);
+  d.t.push(t);d.th.push(th);d.om.push(om);d.wf.push(wf);d.u.push(u);d.r.push(r);d.xh.push(xh);d.wh.push(wh);
+  const ey=y-xh,dx=wh+l1*ey,dw=(-wh+K0*u)/TAU0+l2*ey;xh+=dx*dt;wh+=dw*dt;om+=dt*(-om+K0*u)/TAU0;th+=om*dt;}
+ const i0=ix(d,1.2),ew=rms(d.wf.map((v,i)=>v-d.om[i]),i0,N),un=rms(d.u,i0,N);
+ Object.assign(d,{poles,obs:P.fb==='obs'?obs:[],yO:range([d.om],{min:2}),yWf:range([d.om],{min:2}),yU:range([d.u],{min:1,lo:-10.5,hi:10.5})});w.d=d;
+ const wn=Math.sqrt(a0),z=a1/(2*wn);
+ sc(cs[0],'Gains k1 · k2',k1.toFixed(2)+' · '+k2.toFixed(3),'Same as PD: Kp = k1, Kd = k2 on the measured speed.',C.pos);
+ sc(cs[1],'Closed loop',fnum(wn)+' rad/s · ζ '+z.toFixed(2),'Poles at '+fmtPoles(poles)+(P.mode==='lqr'?'. Chosen by LQR, not by you.':'. Placed where you asked.'),C.int);
+ sc(cs[2],'Speed used vs. true (rms)',ew.toFixed(2)+' rad/s',P.fb==='true'?'Perfect, by definition.':P.fb==='diff'?'Huge: differentiating amplifies noise by 1/dt.':ew<.3?'The observer filters the noise and keeps up with the motion.':'The observer is fast, so it lets more noise through. Slow it down.',C.spd);
+ sc(cs[3],'Torque noise at rest (rms)',un.toFixed(3)+' N·m',un>.3?'The motor would buzz and heat up.':un>.05?'Noticeable.':'Quiet.',C.trq);};
+w.draw=function(tp){const d=w.d,i=ix(d,tp),show=w.p.fb==='obs';
+ plot(ppc,{t:d.th,t0:-.15,t1:1.45,y0:d.yO[0],y1:d.yO[1],xu:' rad',series:[show&&{y:d.wh,t:d.xh,c:C.noise,w:1.2,lim:i},{y:d.om,c:C.int,lim:i}].filter(Boolean),labels:[['state (θ, ω)',C.int]].concat(show?[['estimate',C.noise]]:[]),
+  extra:(g,X,Y)=>{g.fillStyle=C.ref;g.beginPath();g.arc(X(1),Y(0),4,0,7);g.fill();g.font='600 11px '+FONT;g.textAlign='left';g.textBaseline='bottom';g.fillText('target',X(1)+5,Y(0)-3);}});
+ drawS(spc,d.poles,d.obs);
+ plot(c1,{t:d.t,t1:w.T,y0:-.1,y1:1.4,play:tp,xlab:false,series:[{y:d.r,c:C.ref,dash:[6,4],w:1.5,static:true},{y:d.th,c:C.pos}],labels:[['position θ (rad)',C.pos],['target',C.ref]]});
+ plot(c2,{t:d.t,t1:w.T,y0:d.yWf[0],y1:d.yWf[1],play:tp,xlab:false,series:[w.p.fb!=='true'&&{y:d.wf,c:C.noise,w:1.1,nodot:true},{y:d.om,c:C.spd}].filter(Boolean),labels:[['true ω (rad/s)',C.spd]].concat(w.p.fb!=='true'?[['ω fed back',C.noise]]:[])});
+ plot(c3,{t:d.t,t1:w.T,y0:d.yU[0],y1:d.yU[1],play:tp,series:[{y:d.u,c:C.trq,w:1.3}],labels:[['torque u (N·m)',C.trq]]});};
+widget(w);
+}
+
+}
+
+
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let playing=!reduce,clock=0,speed=1,last=performance.now();
+$('#play').textContent=playing?'Pause':'Play';
+$('#play').onclick=()=>{playing=!playing;$('#play').textContent=playing?'Pause':'Play';};
+document.querySelectorAll('#slow button').forEach(b=>b.onclick=()=>{speed=+b.dataset.v;document.querySelectorAll('#slow button').forEach(x=>x.classList.toggle('on',x===b));});
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(playing)clock+=dt*speed;
+ for(const w of W){if(!w.visible)continue;let tp;if(!playing&&clock===0)tp=w.T;else{const per=w.T+.8;tp=Math.min(clock%per,w.T);}try{w.draw(tp);}catch(e){console.error(e);}}
+ requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P2 hybrid module: how the K0 clutch and e-motor work together</title>
+<meta name="claude:search" content="Interactive explainer of a P2 parallel hybrid drivetrain, showing how the K0 disconnect clutch and the e-motor work together during electric driving, engine start, hybrid driving and decoupling. Buttons start the engine with a slow or fast clutch gradient while animated drivetrain, speed and torque plots update live. Includes a cheat sheet of operating modes and a P0 to P4 comparison.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#1d2228; --muted:#5f6b76; --line:#e3e7eb; --bg:#ffffff; --soft:#f5f7f9;
+  --head:#22272e;
+  --eng:#e8590c;      /* engine (ICE) */
+  --em:#1c7ed6;       /* e-motor */
+  --k0:#0ca678;       /* K0 clutch */
+  --drv:#7048e8;      /* torque at gearbox input (what the driver feels) */
+  --req:#495057;      /* driver request */
+  --warn:#d6336c;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:16px;line-height:1.5;color:var(--ink);background:var(--bg)}
+header{background:var(--head);color:#fff;padding:28px 24px 24px}
+header h1{font-size:clamp(28px,4.4vw,46px);line-height:1.1;margin:0 0 8px;font-weight:600;letter-spacing:-.01em}
+header p{margin:0;color:#c9d1d9;max-width:900px}
+main{max-width:1240px;margin:0 auto;padding:0 20px 40px}
+section{padding:30px 0 6px;border-bottom:1px solid var(--line)}
+section:last-of-type{border-bottom:0}
+h2{font-size:clamp(24px,3vw,32px);margin:0 0 6px;font-weight:600;letter-spacing:-.01em}
+h3{font-size:18px;margin:0 0 6px;font-weight:600}
+.lead{color:var(--muted);margin:0 0 18px;max-width:880px}
+.eng{color:var(--eng);font-weight:600}.em{color:var(--em);font-weight:600}.k0{color:var(--k0);font-weight:600}.drv{color:var(--drv);font-weight:600}.req{color:var(--req);font-weight:600}
+.hero{display:grid;grid-template-columns:1.25fr 1fr;gap:18px}
+.panel{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px}
+.panel h3{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 6px;font-weight:600}
+canvas{display:block;width:100%}
+#cvTrain{height:330px}#cvSpeed{height:330px}#cvFeel,#cvWho{height:250px}
+.cap{font-size:14px;margin:0 0 6px;color:var(--muted)}.cap span{margin-right:6px}.bad{color:var(--warn);font-weight:600}
+.phase{margin-top:8px;font-size:15px;min-height:48px}
+.phase b{font-weight:600}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.presets{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-size:15px;border:1px solid #cfd6dc;background:#fff;color:var(--ink);padding:8px 12px;border-radius:8px;cursor:pointer}
+button:hover{border-color:#8f9aa5}
+button.on{background:var(--head);color:#fff;border-color:var(--head)}
+button.prim{border-color:var(--k0);color:#06664a}
+button:disabled{opacity:.4;cursor:default}
+button.on.prim{background:var(--k0);color:#fff;border-color:var(--k0)}
+.sl{display:grid;grid-template-columns:170px 1fr 74px;align-items:center;gap:10px;margin:6px 0}
+.sl label{font-size:15px}
+.sl output{font-family:"IBM Plex Mono",monospace;font-size:14px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--head)}
+.desc{font-size:15px;color:var(--muted);margin-top:8px;min-height:44px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:#fff}
+.card .k{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.card .v{font-size:34px;font-weight:600;line-height:1.15;margin:4px 0;font-variant-numeric:tabular-nums}
+.card .i{font-size:15px}
+.two{display:grid;grid-template-columns:1.35fr 1fr;gap:20px}
+ol.steps{margin:0;padding-left:22px}
+ol.steps li{margin-bottom:8px}
+.formula{background:#f0faf6;border-left:4px solid var(--k0);padding:12px 14px;border-radius:6px;font-family:"IBM Plex Mono",monospace;font-size:14px;line-height:1.7;margin-top:12px;overflow-x:auto}
+.formula .c{font-family:"IBM Plex Sans";color:var(--muted);font-size:13px}
+.can{width:100%;border-collapse:collapse;font-size:14px}
+.can th,.can td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+.can th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.can td.val{font-family:"IBM Plex Mono",monospace;text-align:right;white-space:nowrap}
+.can td.sig{font-family:"IBM Plex Mono",monospace;font-size:13px}
+.dir{font-size:12px;padding:1px 6px;border-radius:4px;background:#eef1f4;color:var(--muted);white-space:nowrap}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.cheat{border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.cheat .tag{font-family:"IBM Plex Mono",monospace;font-size:13px;color:var(--muted)}
+.cheat p{margin:6px 0 0;font-size:15px}
+.cheat .mem{margin-top:8px;font-size:14px;color:#06664a}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+#cvPos{height:200px}
+.pc{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}
+.pc ul{margin:4px 0 0;padding-left:20px;font-size:15px}
+.foot{font-size:13px;color:var(--muted);padding-top:18px}
+.hide{position:absolute;width:0;height:0;overflow:hidden}
+.scroll{overflow-x:auto}
+@media (max-width:900px){
+  .hero,.controls,.two,.pc{grid-template-columns:1fr}
+  .cards{grid-template-columns:1fr 1fr}
+  .grid3{grid-template-columns:1fr}
+  #cvTrain{height:260px}#cvSpeed{height:240px}#cvFeel,#cvWho{height:220px}
+}
+@media (max-width:480px){
+  .cards{grid-template-columns:1fr}
+  .sl{grid-template-columns:118px 1fr 62px}
+  .sl label{font-size:14px}
+  main{padding:0 14px 30px}
+}
+</style>
+</head>
+<body>
+<!-- colour sources for the canvases -->
+<span class="hide" id="cEng" style="color:var(--eng)"></span>
+<span class="hide" id="cEm" style="color:var(--em)"></span>
+<span class="hide" id="cK0" style="color:var(--k0)"></span>
+<span class="hide" id="cDrv" style="color:var(--drv)"></span>
+<span class="hide" id="cReq" style="color:var(--req)"></span>
+<span class="hide" id="cInk" style="color:var(--ink)"></span>
+<span class="hide" id="cMuted" style="color:var(--muted)"></span>
+<span class="hide" id="cWarn" style="color:var(--warn)"></span>
+
+<header>
+  <h1>P2 hybrid module: the K0 clutch and the e-motor</h1>
+  <p>Press <b>Start engine</b> with a slow or fast K0 and watch the engine get pulled up to speed through the K0 clutch, while the e-motor keeps the torque at the wheels steady. Change the sliders to see what goes wrong when the torque reserve or the clutch torque estimate is off.</p>
+</header>
+
+<main>
+<section>
+  <h2>Where it sits and what it does</h2>
+  <p class="lead">In a P2 layout the e-motor sits <b>after</b> the engine and <b>before</b> the gearbox. Between the <span class="eng">engine</span> and the <span class="em">e-motor</span> is the disconnect clutch, usually called <span class="k0">K0</span>. When K0 is open, the e-motor drives the car alone and the engine can stand still. When K0 is closed, both turn at the same speed and their torques add up.</p>
+
+  <div class="hero">
+    <div class="panel">
+      <h3>Drivetrain (rotation slowed down, not to scale)</h3>
+      <canvas id="cvTrain"></canvas>
+      <div class="phase" id="phaseTxt"></div>
+    </div>
+    <div class="panel">
+      <h3>Speeds: <span class="eng">engine</span> vs <span class="em">e-motor</span> · K0 state band</h3>
+      <canvas id="cvSpeed"></canvas>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div>
+      <div class="presets" id="presets">
+        <button data-p="comfort" class="prim">Start engine · slow K0</button>
+        <button data-p="fast" class="prim">Start engine · fast K0</button>
+        <button data-p="open">Stop engine · open K0</button>
+        <button data-p="regen">Recuperation</button>
+      </div>
+      <div class="desc" id="presetDesc">Start in electric driving: K0 open, engine off, the e-motor alone holds the cruise.</div>
+      <div class="presets" style="margin-top:6px">
+        <button id="btnPlay">Pause</button>
+        <button id="btnReset">Reset</button>
+        <button id="btnComp" class="on">E-motor compensation: on</button>
+      </div>
+    </div>
+    <div>
+      <div class="sl"><label for="sDem">Driver torque request</label><input id="sDem" type="range" min="-120" max="250" step="5" value="60"><output id="oDem"></output></div>
+      <div class="sl"><label for="sTmax">E-motor torque limit</label><input id="sTmax" type="range" min="100" max="400" step="10" value="300"><output id="oTmax"></output></div>
+      <div class="sl"><label for="sErr">K0 torque estimate error</label><input id="sErr" type="range" min="-40" max="40" step="5" value="0"><output id="oErr"></output></div>
+      <div class="sl"><label for="sSlow">Slow motion</label><input id="sSlow" type="range" min="1" max="10" step="1" value="3"><output id="oSlow"></output></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>What the current setting does</h2>
+  <p class="lead">Live values from the simulation. The most important one for comfort is the last card: anything the driver feels as a jolt shows up there.</p>
+  <div class="cards">
+    <div class="card"><div class="k">K0 clutch</div><div class="v k0" id="vK0">open</div><div class="i" id="iK0"></div></div>
+    <div class="card"><div class="k">Slip speed (e-motor − engine)</div><div class="v" id="vSlip">0</div><div class="i" id="iSlip"></div></div>
+    <div class="card"><div class="k">E-motor torque reserve</div><div class="v em" id="vRes">0</div><div class="i" id="iRes"></div></div>
+    <div class="card"><div class="k">Torque error felt by driver</div><div class="v drv" id="vErrT">0</div><div class="i" id="iErrT"></div></div>
+  </div>
+</section>
+
+<section>
+  <h2>Dynamics of an engine start</h2>
+  <p class="lead">Two questions, two charts, both on the same time axis as the speed plot above. The names of the phases run along the top of each chart. All torques are measured at the gearbox input.</p>
+  <div class="two">
+    <div>
+      <div class="panel">
+        <h3>1 · Does the driver feel it?</h3>
+        <p class="cap"><span class="req">Dashed: what the driver asks for.</span> <span class="drv">Violet: what actually reaches the gearbox.</span> <span class="bad">Red area: the difference, felt as a jolt or a sag.</span></p>
+        <canvas id="cvFeel"></canvas>
+      </div>
+      <div class="panel" style="margin-top:14px">
+        <h3>2 · Who delivers that torque?</h3>
+        <p class="cap"><span class="em">Blue: the e-motor.</span> <span class="k0">Teal: what comes through K0 from the engine side.</span> Below zero means K0 is taking torque away, for example to crank the engine. Blue + teal = violet in chart 1.</p>
+        <canvas id="cvWho"></canvas>
+      </div>
+      <div style="font-size:14px;color:var(--muted);margin-top:8px" id="lastStart">Last start: —</div>
+    </div>
+    <div>
+      <h3>How a K0 engine start works</h3>
+      <ol class="steps">
+        <li><b>Crank.</b> K0 slips with a set torque and <span class="k0">drags the engine</span> up from 0 rpm. In chart 2 the teal line drops below zero: the engine is a load. The <span class="em">blue line</span> rises by the same amount, so chart 1 stays flat.</li>
+        <li><b>Fire.</b> Above roughly 450 rpm (illustrative) the engine is fuelled and <span class="eng">speeds itself up</span> towards e-motor speed. K0 drops back to a small torque.</li>
+        <li><b>Synchronise and close.</b> When the two speeds meet, K0 closes fully. Closing with slip left over causes a jolt.</li>
+        <li><b>Hand over.</b> The engine takes over the load: teal goes up, blue goes down to around zero or slightly negative (charging the battery). Their sum stays equal to the request.</li>
+      </ol>
+      <div class="formula">
+        <span class="c">torque at the gearbox</span><br>T<sub>gearbox</sub> = T<sub>EM</sub> + T<sub>via K0</sub><br>
+        <span class="c">K0 while slipping: capacity × direction</span><br>T<sub>via K0</sub> = −T<sub>cap</sub> · sign(ω<sub>M</sub> − ω<sub>E</sub>)<br>
+        <span class="c">compensation, so the driver feels nothing</span><br>T<sub>EM</sub> = T<sub>req</sub> − T̂<sub>via K0</sub> &nbsp;≤ T<sub>EM,max</sub><br>
+        <span class="c">engine side while slipping</span><br>J<sub>E</sub>·dω<sub>E</sub>/dt = T<sub>ICE</sub> − T<sub>fric</sub> − T<sub>via K0</sub>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Cheat sheet: the P2 operating modes</h2>
+  <p class="lead">Every mode is a combination of two things: is K0 open, slipping or closed, and what sign has the e-motor torque.</p>
+  <div class="grid3">
+    <div class="cheat"><h3>E-drive</h3><div class="tag">K0 open · EM +</div><p>Engine off and standing still. E-motor alone drives through the gearbox.</p><div class="mem">Memory aid: open door, engine stays home.</div></div>
+    <div class="cheat"><h3>Engine start, slow K0</h3><div class="tag">K0 slip, slow gradient · EM + extra</div><p>Low clutch torque, gentle, about a second. Used when the driver is not in a hurry.</p><div class="mem">Memory aid: slow hand on the clutch.</div></div>
+    <div class="cheat"><h3>Engine start, fast K0</h3><div class="tag">K0 slip, fast gradient · EM + a lot extra</div><p>High clutch torque, quick start for kick-down. Needs a large e-motor torque reserve.</p><div class="mem">Memory aid: fast costs reserve.</div></div>
+    <div class="cheat"><h3>Hybrid / boost</h3><div class="tag">K0 closed · EM + or −</div><p>Same speed, torques add. EM can boost (+) or charge the battery (−, load-point shift).</p><div class="mem">Memory aid: closed = one shaft.</div></div>
+    <div class="cheat"><h3>Recuperation</h3><div class="tag">K0 open · EM −</div><p>Open K0 so engine drag torque is not wasted. The e-motor brakes and charges the battery.</p><div class="mem">Memory aid: brake with the motor, not the engine.</div></div>
+    <div class="cheat"><h3>Decouple / sailing</h3><div class="tag">K0 closed → open · torque handover first</div><p>Engine torque ramps to zero, e-motor takes over, then K0 opens and the engine stops.</p><div class="mem">Memory aid: hand over, then let go.</div></div>
+  </div>
+</section>
+
+<section>
+  <h2>Deep dive: P0 to P4, and why P2 needs K0</h2>
+  <p class="lead">The P number only says where the e-machine sits, counted from the front of the engine to the wheels. Only from P2 onwards can it be separated from the engine by a clutch.</p>
+  <div class="tabs" id="tabs">
+    <button data-t="0">P0</button><button data-t="1">P1</button><button data-t="2" class="on">P2</button><button data-t="3">P3</button><button data-t="4">P4</button>
+  </div>
+  <div class="panel"><canvas id="cvPos"></canvas></div>
+  <div id="posText"></div>
+</section>
+
+<p class="foot">All numbers (inertias, torques, thresholds, the 450 rpm firing speed) are illustrative, chosen to make the relationships visible. They are not data from a real product. The model ignores the damper, the gearbox shifts and the launch clutch or torque converter.</p>
+</main>
+
+<script>
+(function(){
+"use strict";
+const $ = id => document.getElementById(id);
+const col = id => getComputedStyle($(id)).color;
+let C = {};
+function readColors(){ C = {eng:col('cEng'),em:col('cEm'),k0:col('cK0'),drv:col('cDrv'),req:col('cReq'),ink:col('cInk'),muted:col('cMuted'),warn:col('cWarn')}; }
+
+/* ---------- parameters (illustrative) ---------- */
+const P = {
+  JE:0.25,      // engine + flywheel inertia, kg m^2
+  JO:4.0,       // e-motor rotor + vehicle reflected to gearbox input, kg m^2
+  capMax:400,   // K0 max torque capacity, Nm
+  kiss:0.25,    // actuator position where the plates touch
+  fireW:450*Math.PI/30, // firing speed
+  rate:{slow:0.9, fast:6.0}, // actuator travel per second
+  crankCap:{slow:60, fast:200},
+  runCap:{slow:20, fast:60},
+  TEmax:220,
+};
+const RPM = w => w*30/Math.PI;
+
+/* ---------- state ---------- */
+const S = {
+  t:0, wE:0, wM:1500*Math.PI/30, thE:0, angE:0, angM:0,
+  x:0, xCmd:0, grad:'slow', phase:'EDRIVE', locked:false, fired:false,
+  TE:0, TM:0, Tc:0, cap:0, Tdem:60, Tmax:300, err:0, comp:true,
+  hist:[], play:true, slow:3, startT:null, startPeak:0, lastStart:null, reqState:'OPEN'
+};
+
+/* single source of truth for the K0 torque capacity */
+function capOf(x){ const u=Math.max(0,Math.min(1,(x-P.kiss)/(1-P.kiss))); return P.capMax*Math.pow(u,1.5); }
+function xOf(cap){ return P.kiss+(1-P.kiss)*Math.pow(Math.max(0,cap)/P.capMax,1/1.5); }
+function fric(w,th){ if(w<0.5) return 35; return 18+0.04*w+14*Math.sin(2*th); }
+function roadLoad(w){ return 8+0.0022*w*w; }
+
+/* ---------- physics ---------- */
+function sub(dt){
+  const ph=S.phase;
+  const g=S.grad;
+  // ECU logic: decide K0 target and engine torque
+  let TEtgt=0;
+  if(ph==='EDRIVE'){ S.xCmd=0; S.fired=false; S.reqState='OPEN'; }
+  else if(ph==='CRANK'){ S.xCmd=xOf(P.crankCap[g]); S.reqState='SLIP';
+    if(S.wE>P.fireW){ S.fired=true; S.phase='RUNUP'; } }
+  else if(ph==='RUNUP'||ph==='CLOSE'){
+    if(ph==='RUNUP'){ S.xCmd=xOf(P.runCap[g]); S.reqState='SLIP'; }
+    // engine speed controller syncs to e-motor speed
+    TEtgt=Math.max(-30,Math.min(160, 3.0*(S.wM-S.wE)+fricMean(S.wE)));
+    S.TE=TEtgt;
+    if(ph==='RUNUP' && Math.abs(S.wM-S.wE)<4){ S.phase='CLOSE'; }
+    if(ph==='CLOSE'){ S.xCmd=1; S.reqState='CLOSED'; if(S.locked && S.x>0.97){ S.phase='HYBRID'; if(S.startT!==null){ S.lastStart={dur:S.t-S.startT, peak:S.startPeak, g:g}; S.startT=null; } } }
+  }
+  else if(ph==='HYBRID'){ S.xCmd=1; S.reqState='CLOSED';
+    TEtgt = S.Tdem>0 ? Math.min(P.TEmax,S.Tdem+20) : -20;   // engine carries the load, +20 Nm charging
+    S.TE += Math.max(-300*dt,Math.min(300*dt,TEtgt-S.TE)); }
+  else if(ph==='OPENING'){
+    S.TE += Math.max(-400*dt,Math.min(400*dt,0-S.TE)); S.reqState='CLOSED';
+    if(Math.abs(S.TE)<3){ S.xCmd=0; S.fired=false; S.TE=0; S.reqState='OPEN'; }
+    if(!S.fired && S.x<P.kiss+0.005){ S.phase='EDRIVE'; }
+  }
+  if(!S.fired && ph!=='OPENING') S.TE=0;
+
+  // K0 actuator: rate-limited first-order follower (this is the "slow / fast" command)
+  const r=P.rate[g];
+  S.x += Math.max(-r*dt,Math.min(r*dt,(S.xCmd-S.x)/0.03*dt));
+  S.cap=capOf(S.x);
+
+  const TEeff = S.fired ? S.TE : -fric(S.wE,S.thE);
+  const TL=roadLoad(S.wM);
+
+  if(S.locked){
+    // e-motor makes up the difference between request and engine
+    let TMreq=S.Tdem-(S.fired?S.TE:-fricMean(S.wE));
+    S.TM=Math.max(-S.Tmax,Math.min(S.Tmax,TMreq));
+    const a=(TEeff+S.TM-TL)/(P.JE+P.JO);
+    let Tc=P.JE*a-TEeff;                 // torque the clutch must carry
+    if(Math.abs(Tc)>S.cap){ S.locked=false; }
+    else { S.Tc=Tc; S.wE+=a*dt; S.wM=S.wE; }
+  }
+  if(!S.locked){
+    const slip=S.wM-S.wE;
+    let Tc = Math.abs(slip)<1e-6 ? 0 : S.cap*Math.sign(slip);
+    S.Tc=Tc;
+    const est = S.comp ? Tc*(1+S.err/100) : 0;
+    S.TM=Math.max(-S.Tmax,Math.min(S.Tmax,S.Tdem+est));
+    let aE=(TEeff+Tc)/P.JE;
+    if(S.wE<=0.01 && aE<0){ aE=0; S.wE=0; }
+    const aM=(S.TM-Tc-TL)/P.JO;
+    const wE1=S.wE+aE*dt, wM1=S.wM+aM*dt;
+    if(S.cap>1 && Math.sign(wM1-wE1)!==Math.sign(slip) && slip!==0){
+      const w=(P.JE*wE1+P.JO*wM1)/(P.JE+P.JO); S.wE=w; S.wM=w; S.locked=true;
+    } else { S.wE=Math.max(0,wE1); S.wM=wM1; }
+  }
+  if(S.x<P.kiss) S.locked=false;
+  S.wM=Math.max(60,Math.min(420,S.wM));   // gearbox keeps rotor in a sensible band (not modelled)
+  if(S.locked) S.wE=S.wM;
+  S.thE+=S.wE*dt;
+  S.t+=dt;
+  const errT=(S.TM-S.Tc)-S.Tdem;
+  if(S.startT!==null) S.startPeak=Math.max(S.startPeak,Math.abs(errT));
+}
+function fricMean(w){ return w<0.5?35:18+0.04*w; }
+
+function step(dt){
+  const simDt=Math.min(dt,0.05)/S.slow;
+  const n=Math.max(1,Math.ceil(simDt/0.001)), h=simDt/n;
+  for(let i=0;i<n;i++){
+    sub(h);
+    if(!S._lastPush || S.t-S._lastPush>=0.01){
+      S._lastPush=S.t;
+      S.hist.push({t:S.t,rE:RPM(S.wE),rM:RPM(S.wM),req:S.Tdem,del:S.TM-S.Tc,TM:S.TM,Tc:S.Tc,TE:S.fired?S.TE:0,via:-S.Tc,ph:S.phase,st:k0State()});
+    }
+  }
+  const win=6;
+  while(S.hist.length && S.hist[0].t<S.t-win) S.hist.shift();
+  // visual rotation, heavily slowed
+  S.angE+=RPM(S.wE)/60*0.5*dt/S.slow*2*Math.PI*0.6;
+  S.angM+=RPM(S.wM)/60*0.5*dt/S.slow*2*Math.PI*0.6;
+}
+function k0State(){ if(S.cap<0.5) return 0; return S.locked?2:1; }
+
+/* ---------- canvas helpers ---------- */
+function fit(cv){
+  const r=window.devicePixelRatio||1, w=cv.clientWidth, h=cv.clientHeight;
+  if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){ cv.width=Math.round(w*r); cv.height=Math.round(h*r); }
+  const ctx=cv.getContext('2d'); ctx.setTransform(r,0,0,r,0,0); ctx.clearRect(0,0,w,h);
+  return {ctx,w,h};
+}
+function box(ctx,w,h,BW,BH){ const s=Math.min(w/BW,h/BH); ctx.translate((w-BW*s)/2,(h-BH*s)/2); ctx.scale(s,s); return s; }
+function rr(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function alpha(c,a){ const m=c.match(/\d+(\.\d+)?/g); return `rgba(${m[0]},${m[1]},${m[2]},${a})`; }
+function txt(ctx,s,x,y,size,color,align,weight){ ctx.font=`${weight||500} ${size}px "IBM Plex Sans",sans-serif`; ctx.fillStyle=color; ctx.textAlign=align||'center'; ctx.fillText(s,x,y); }
+
+/* ---------- drivetrain animation ---------- */
+function drawTrain(){
+  const cv=$('cvTrain'); const {ctx,w,h}=fit(cv);
+  ctx.save(); box(ctx,w,h,200,120);
+  const cy=64;
+  // P-position strip
+  const pos=[['P0',12],['P1',44],['P2',96],['P3',150],['P4',184]];
+  ctx.strokeStyle=alpha(C.muted,0.4); ctx.lineWidth=0.4; ctx.beginPath(); ctx.moveTo(6,14); ctx.lineTo(194,14); ctx.stroke();
+  pos.forEach(([n,x])=>{ const on=n==='P2';
+    rr(ctx,x-8,8,16,11,2.5); ctx.fillStyle=on?C.em:'#fff'; ctx.fill(); ctx.strokeStyle=on?C.em:alpha(C.muted,0.6); ctx.lineWidth=0.5; ctx.stroke();
+    txt(ctx,n,x,16.4,6.2,on?'#fff':C.muted,'center',600);
+  });
+  txt(ctx,'position of the e-machine',100,5.5,4.6,C.muted);
+  // shafts
+  const st=k0State();
+  ctx.lineCap='round';
+  ctx.strokeStyle=C.eng; ctx.lineWidth=2.4; ctx.beginPath(); ctx.moveTo(40,cy); ctx.lineTo(70,cy); ctx.stroke();
+  ctx.strokeStyle=C.em; ctx.beginPath(); ctx.moveTo(76,cy); ctx.lineTo(160,cy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(160,cy); ctx.lineTo(160,cy+26); ctx.lineTo(184,cy+26); ctx.stroke();
+  // engine block
+  rr(ctx,6,cy-26,34,46,3); ctx.fillStyle=alpha(C.eng,S.fired?0.18:0.07); ctx.fill(); ctx.strokeStyle=C.eng; ctx.lineWidth=0.8; ctx.stroke();
+  for(let i=0;i<4;i++){ const px=11+i*7.6, ph=S.angE*2+(i===0||i===3?0:Math.PI); const yy=cy-17+Math.cos(ph)*3.5;
+    ctx.fillStyle=alpha(C.eng,0.5); ctx.fillRect(px,yy,5,5); }
+  // crank wheel
+  disc(ctx,23,cy+8,7,S.angE,C.eng);
+  txt(ctx,'Engine (ICE)',23,cy+29,5.2,C.eng,'center',600);
+  txt(ctx,Math.round(RPM(S.wE))+' rpm',23,cy+35,4.6,C.ink);
+  if(S.fired){ txt(ctx,'running',23,cy-29,4.4,C.eng); } else { txt(ctx,'off',23,cy-29,4.4,C.muted); }
+  // K0 clutch
+  const travel=Math.min(1,S.x/P.kiss);  // plates close up to the kiss point
+  const gap=3.2*(1-travel);
+  const kx=73;
+  ctx.fillStyle=C.eng; ctx.fillRect(kx-gap/2-2.4,cy-15,2.4,30);
+  ctx.fillStyle=C.em;  ctx.fillRect(kx+gap/2,cy-15,2.4,30);
+  if(st>0){ ctx.fillStyle=alpha(C.k0,st===2?0.9:0.35+0.25*Math.sin(S.t*60)); ctx.fillRect(kx-gap/2-0.4,cy-15,gap+0.8+0.01,30);
+    ctx.strokeStyle=C.k0; ctx.lineWidth=0.7; rr(ctx,kx-6,cy-18,12,36,2); ctx.stroke(); }
+  txt(ctx,'K0',kx,cy-21,6,C.k0,'center',700);
+  txt(ctx,['open','slipping','closed'][st],kx,cy+25,4.6,C.k0,'center',600);
+  txt(ctx,Math.round(S.cap)+' Nm cap',kx,cy+31,4.2,C.muted);
+  // e-motor
+  const mx=100;
+  rr(ctx,mx-16,cy-26,32,52,4); ctx.fillStyle=alpha(C.em,0.06); ctx.fill(); ctx.strokeStyle=alpha(C.em,0.7); ctx.lineWidth=0.6; ctx.stroke();
+  // stator windings
+  for(let i=0;i<12;i++){ const a=i/12*Math.PI*2; ctx.save(); ctx.translate(mx+Math.cos(a)*15,cy+Math.sin(a)*15*0.0); ctx.restore(); }
+  ctx.fillStyle=alpha(C.em,0.25); ctx.fillRect(mx-14,cy-24,28,5); ctx.fillRect(mx-14,cy+19,28,5);
+  disc(ctx,mx,cy,13,S.angM,C.em);
+  txt(ctx,'E-motor',mx,cy+33,5.2,C.em,'center',600);
+  txt(ctx,Math.round(RPM(S.wM))+' rpm · '+Math.round(S.TM)+' Nm',mx,cy+39,4.4,C.ink);
+  // P2 module bracket
+  ctx.strokeStyle=alpha(C.em,0.5); ctx.setLineDash([1.5,1.5]); ctx.lineWidth=0.5; rr(ctx,64,cy-34,56,80,4); ctx.stroke(); ctx.setLineDash([]);
+  txt(ctx,'P2 module',92,cy-36,4.4,C.em,'center',600);
+  // launch element
+  rr(ctx,124,cy-9,10,18,2); ctx.fillStyle='#fff'; ctx.fill(); ctx.strokeStyle=alpha(C.muted,0.8); ctx.lineWidth=0.5; ctx.stroke();
+  txt(ctx,'K1/TC',129,cy+15,3.8,C.muted);
+  // gearbox
+  rr(ctx,138,cy-20,24,40,3); ctx.fillStyle='#fff'; ctx.fill(); ctx.strokeStyle=C.ink; ctx.lineWidth=0.6; ctx.stroke();
+  gear(ctx,146,cy-7,6,10,S.angM,alpha(C.ink,0.7)); gear(ctx,154,cy+7,5,8,-S.angM*1.25,alpha(C.ink,0.7));
+  txt(ctx,'Gearbox',150,cy-23,4.8,C.ink,'center',600);
+  // wheel
+  wheel(ctx,188,cy+26,9,S.angM/6);
+  txt(ctx,'Wheels',188,cy+42,4.6,C.ink);
+  ctx.restore();
+}
+function disc(ctx,x,y,r,a,c){
+  ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fillStyle='#fff'; ctx.fill(); ctx.strokeStyle=c; ctx.lineWidth=0.9; ctx.stroke();
+  for(let i=0;i<3;i++){ const b=a+i*2*Math.PI/3; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+Math.cos(b)*r*0.85,y+Math.sin(b)*r*0.85); ctx.strokeStyle=c; ctx.lineWidth=1; ctx.stroke(); }
+  ctx.beginPath(); ctx.arc(x+Math.cos(a)*r*0.65,y+Math.sin(a)*r*0.65,r*0.14,0,Math.PI*2); ctx.fillStyle=c; ctx.fill();
+}
+function gear(ctx,x,y,r0,teeth,a,c){
+  ctx.beginPath();
+  for(let i=0;i<=200;i++){ const t=i/200*Math.PI*2; const rr_=r0+0.9*Math.max(-0.6,Math.min(0.6,Math.cos(teeth*(t-a))))/0.6; ctx.lineTo(x+Math.cos(t)*rr_,y+Math.sin(t)*rr_); }
+  ctx.closePath(); ctx.fillStyle=c; ctx.fill(); ctx.beginPath(); ctx.arc(x,y,r0*0.3,0,Math.PI*2); ctx.fillStyle='#fff'; ctx.fill();
+}
+function wheel(ctx,x,y,r,a){
+  ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fillStyle='#343a40'; ctx.fill();
+  ctx.beginPath(); ctx.arc(x,y,r*0.6,0,Math.PI*2); ctx.fillStyle='#ced4da'; ctx.fill();
+  for(let i=0;i<5;i++){ const b=a+i*2*Math.PI/5; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+Math.cos(b)*r*0.58,y+Math.sin(b)*r*0.58); ctx.strokeStyle='#495057'; ctx.lineWidth=0.9; ctx.stroke(); }
+}
+
+/* ---------- time plots ---------- */
+function plotFrame(ctx,w,h,ymin,ymax,ticks,unit){
+  const L=44,R=10,T=24,B=40; const pw=w-L-R, ph=h-T-B;
+  ctx.font='12px "IBM Plex Sans",sans-serif'; ctx.textAlign='right'; ctx.fillStyle=C.muted;
+  ticks.forEach(v=>{ const y=T+ph*(1-(v-ymin)/(ymax-ymin)); ctx.strokeStyle=v===0?alpha(C.ink,0.35):alpha(C.muted,0.18); ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(L,y); ctx.lineTo(L+pw,y); ctx.stroke(); ctx.fillText(v,L-6,y+4); });
+  ctx.textAlign='left'; ctx.fillText(unit,4,12);
+  ctx.textAlign='right'; ctx.fillText('last 6 s (sim time)',L+pw,h-6);
+  return {L,T,pw,ph,X:t=>L+pw*(1-(S.t-t)/6),Y:v=>T+ph*(1-(v-ymin)/(ymax-ymin))};
+}
+function line(ctx,F,key,c,wd,dash){
+  if(S.hist.length<2) return; ctx.strokeStyle=c; ctx.lineWidth=wd; ctx.setLineDash(dash||[]); ctx.beginPath();
+  S.hist.forEach((p,i)=>{ const x=F.X(p.t), y=F.Y(p[key]); i?ctx.lineTo(x,y):ctx.moveTo(x,y); }); ctx.stroke(); ctx.setLineDash([]);
+}
+function drawSpeed(){
+  const {ctx,w,h}=fit($('cvSpeed'));
+  const F=plotFrame(ctx,w,h,0,4000,[0,1000,2000,3000,4000],'rpm');
+  // K0 band
+  const by=h-30;
+  S.hist.forEach((p,i)=>{ if(!i) return; const q=S.hist[i-1]; const x0=F.X(q.t), x1=F.X(p.t);
+    ctx.fillStyle=p.st===0?alpha(C.muted,0.15):p.st===1?alpha(C.k0,0.4):C.k0; ctx.fillRect(x0,by,x1-x0+0.5,8); });
+  ctx.font='12px "IBM Plex Sans",sans-serif'; ctx.textAlign='left'; ctx.fillStyle=C.k0; ctx.fillText('K0',6,by+8);
+  phaseStrip(ctx,F);
+  line(ctx,F,'rM',C.em,2.4); line(ctx,F,'rE',C.eng,2.4);
+  const last=S.hist[S.hist.length-1];
+  if(last){ ctx.textAlign='left'; ctx.font='600 12px "IBM Plex Sans",sans-serif';
+    ctx.fillStyle=C.em; ctx.fillText('e-motor',F.L+6,Math.max(14,F.Y(last.rM)-8));
+    ctx.fillStyle=C.eng; ctx.fillText('engine',F.L+6,Math.min(by-6,F.Y(last.rE)+(Math.abs(last.rE-last.rM)<300?18:-6))); }
+}
+const PH_NAME={EDRIVE:'E-drive',CRANK:'Crank',RUNUP:'Run-up',CLOSE:'Close',HYBRID:'Hybrid',OPENING:'Decouple'};
+function phaseStrip(ctx,F){
+  // segments of equal phase, names on top of the plot
+  let segs=[],cur=null;
+  S.hist.forEach(p=>{ if(!cur||cur.ph!==p.ph){ cur={ph:p.ph,t0:p.t,t1:p.t}; segs.push(cur);} else cur.t1=p.t; });
+  ctx.font='12px "IBM Plex Sans",sans-serif'; ctx.textAlign='center';
+  segs.forEach((g,i)=>{ const x0=Math.max(F.L,F.X(g.t0)), x1=F.X(g.t1);
+    if(i>0){ ctx.strokeStyle=alpha(C.muted,0.45); ctx.setLineDash([3,3]); ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(x0,F.T-14); ctx.lineTo(x0,F.T+F.ph); ctx.stroke(); ctx.setLineDash([]); }
+    const name=PH_NAME[g.ph]; if(x1-x0>ctx.measureText(name).width+6){ ctx.fillStyle=C.muted; ctx.fillText(name,(x0+x1)/2,F.T-6); } });
+}
+function endLabel(ctx,F,key,c,label,dy){
+  const p=S.hist[S.hist.length-1]; if(!p) return;
+  ctx.font='600 12px "IBM Plex Sans",sans-serif'; ctx.textAlign='right'; ctx.fillStyle=c;
+  ctx.fillText(label,F.L+F.pw-4,F.Y(p[key])+(dy||-6));
+}
+function drawFeel(){
+  const {ctx,w,h}=fit($('cvFeel'));
+  const F=plotFrame(ctx,w,h,-150,300,[-100,0,100,200,300],'Nm');
+  phaseStrip(ctx,F);
+  // red area between request and delivered
+  if(S.hist.length>1){ ctx.beginPath();
+    S.hist.forEach((p,i)=>{const x=F.X(p.t),y=F.Y(p.del); i?ctx.lineTo(x,y):ctx.moveTo(x,y);});
+    for(let i=S.hist.length-1;i>=0;i--){const p=S.hist[i]; ctx.lineTo(F.X(p.t),F.Y(p.req));}
+    ctx.closePath(); ctx.fillStyle=alpha(C.warn,0.3); ctx.fill(); }
+  line(ctx,F,'del',C.drv,3); line(ctx,F,'req',C.req,2,[6,4]);
+  const p=S.hist[S.hist.length-1];
+  if(p){ const close=Math.abs(p.del-p.req)<15;
+    endLabel(ctx,F,'req',C.req,close?'request = at gearbox':'request',-8);
+    if(!close) endLabel(ctx,F,'del',C.drv,'at gearbox',16); }
+}
+function drawWho(){
+  const {ctx,w,h}=fit($('cvWho'));
+  const F=plotFrame(ctx,w,h,-250,400,[-200,-100,0,100,200,300,400],'Nm');
+  phaseStrip(ctx,F);
+  ctx.strokeStyle=alpha(C.em,0.55); ctx.setLineDash([2,4]); ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(F.L,F.Y(S.Tmax)); ctx.lineTo(F.L+F.pw,F.Y(S.Tmax)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.font='12px "IBM Plex Sans",sans-serif'; ctx.fillStyle=C.em; ctx.textAlign='left'; ctx.fillText('e-motor limit',F.L+4,F.Y(S.Tmax)-4);
+  line(ctx,F,'via',C.k0,2.6); line(ctx,F,'TM',C.em,2.6);
+  const p=S.hist[S.hist.length-1];
+  if(p){ const near=Math.abs(p.TM-p.via)<30, up=p.TM>=p.via;
+    endLabel(ctx,F,'TM',C.em,'e-motor',up?-8:16);
+    endLabel(ctx,F,'via',C.k0,'via K0 (engine)',up?16:-8); }
+}
+/* ---------- P0..P4 deep dive ---------- */
+const POS=[
+ {n:'P0',x:8,txt:'Belt-driven machine on the front of the engine (belt starter-generator), typical 48 V mild hybrid.',pro:['Cheapest, little change to the engine','Start-stop, light boost, recuperation'],con:['Belt limits torque, belt losses','Cannot drive without the engine turning'],dis:false},
+ {n:'P1',x:30,txt:'Machine sits directly on the crankshaft, between engine and clutch.',pro:['No belt, smooth engine start','Compact in axial direction'],con:['Always turns with the engine','No electric driving, recuperation includes engine drag'],dis:false},
+ {n:'P2',x:58,txt:'Machine between engine and gearbox, with the K0 clutch on the engine side. Coaxial in the bell housing, or off-axis on a belt or chain.',pro:['Electric driving with the engine stopped','Uses all gears of the gearbox for the e-motor too','One machine does start, boost, recuperation, charging'],con:['Engine start through K0 must be hidden from the driver','Needs torque reserve in the e-motor','Longer drivetrain, more parts in the bell housing'],dis:true},
+ {n:'P3',x:80,txt:'Machine on the gearbox output, after the gears.',pro:['Direct path to the wheels, good recuperation','Gearbox shifts do not interrupt e-torque'],con:['No gear ratio for the e-motor','Engine start needs another machine'],dis:true},
+ {n:'P4',x:94,txt:'Machine drives an axle that the engine does not drive (e-axle), often the rear axle.',pro:['Electric all-wheel drive','Fully independent of engine and gearbox'],con:['Engine start and charging at standstill need another machine','Separate power electronics and axle'],dis:true},
+];
+let posSel=2;
+function drawPos(){
+  const {ctx,w,h}=fit($('cvPos')); ctx.save(); box(ctx,w,h,108,50);
+  const y=20;
+  ctx.strokeStyle=alpha(C.ink,0.6); ctx.lineWidth=1.2; ctx.beginPath(); ctx.moveTo(14,y); ctx.lineTo(90,y); ctx.stroke();
+  rr(ctx,12,y-9,14,18,2); ctx.fillStyle=alpha(C.eng,0.15); ctx.fill(); ctx.strokeStyle=C.eng; ctx.lineWidth=0.5; ctx.stroke(); txt(ctx,'Engine',19,y+14,3.4,C.eng,'center',600);
+  rr(ctx,66,y-7,12,14,2); ctx.fillStyle='#fff'; ctx.fill(); ctx.strokeStyle=C.ink; ctx.stroke(); txt(ctx,'Gearbox',72,y+12,3.4,C.ink,'center',600);
+  wheel(ctx,90,y,4,S.angM/6); txt(ctx,'Axle',90,y+9,3.2,C.ink);
+  wheel(ctx,98,y+16,4,S.angM/6); txt(ctx,'2nd axle',98,y+26,3,C.muted);
+  // clutch symbol between engine and P2 (K0) when relevant
+  const p=POS[posSel];
+  if(posSel===2){ ctx.fillStyle=C.k0; ctx.fillRect(46,y-6,1.2,12); ctx.fillRect(48.4,y-6,1.2,12); txt(ctx,'K0',48,y+11,3.4,C.k0,'center',700); }
+  let mx=p.x, my=posSel===0?y-14:(posSel===4?y+16:y);
+  if(posSel===0){ mx=8; ctx.strokeStyle=alpha(C.em,0.7); ctx.lineWidth=0.6; ctx.beginPath(); ctx.moveTo(8,my); ctx.lineTo(13,y-6); ctx.stroke(); }
+  if(posSel===4){ mx=98-10; ctx.strokeStyle=C.em; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(mx,my); ctx.lineTo(98,my); ctx.stroke(); }
+  if(posSel===3){ mx=82; }
+  disc(ctx,mx,my,4.5,S.angM,C.em);
+  if(posSel===4) txt(ctx,'e-machine P4',mx-6,my+1.2,3.4,C.em,'right',600); else txt(ctx,'e-machine '+p.n,mx,my-7,3.4,C.em,'center',600);
+  txt(ctx,p.dis?'can be separated from the engine':'always coupled to the engine',52,46,3.4,p.dis?C.k0:C.muted,'center',600);
+  ctx.restore();
+}
+function renderPosText(){
+  const p=POS[posSel];
+  $('posText').innerHTML=`<p style="margin:12px 0 0">${p.txt}</p><div class="pc"><div><h3 class="k0">Pros</h3><ul>${p.pro.map(s=>'<li>'+s+'</li>').join('')}</ul></div><div><h3 style="color:var(--warn)">Cons</h3><ul>${p.con.map(s=>'<li>'+s+'</li>').join('')}</ul></div></div>`;
+}
+
+/* ---------- readouts ---------- */
+const PHASE_TXT={
+  EDRIVE:'<b class="em">E-drive.</b> K0 is open, the engine stands still. The e-motor alone delivers the driver request through the gearbox.',
+  CRANK:'<b class="k0">Cranking.</b> K0 slips with a set torque and drags the engine up. The e-motor adds the same torque on top so the wheels do not notice.',
+  RUNUP:'<b class="eng">Fired, running up.</b> The engine burns fuel and speeds itself up towards e-motor speed. K0 holds only a small torque.',
+  CLOSE:'<b class="k0">Synchronised, closing.</b> Slip is almost zero, so K0 can close without a jolt.',
+  HYBRID:'<b>Hybrid.</b> K0 closed: one shaft. The engine carries the load plus a little charging; the e-motor fills the difference to the request.',
+  OPENING:'<b>Decoupling.</b> Engine torque is handed over to the e-motor first, then K0 opens and the engine is switched off and coasts down.',
+};
+function readouts(){
+  $('phaseTxt').innerHTML=PHASE_TXT[S.phase];
+  const st=k0State();
+  $('vK0').textContent=['open','slipping','locked'][st];
+  $('iK0').textContent= st===0?'Engine and e-motor turn independently.': st===1?`Capacity ${Math.round(S.cap)} Nm, energy is turned into heat in the plates.`:'No slip, torques add up, no clutch wear.';
+  const slip=RPM(S.wM-S.wE);
+  $('vSlip').textContent=Math.round(slip)+' rpm';
+  $('iSlip').textContent= st===2?'Locked: both shafts at the same speed.' : Math.abs(slip)<60&&st===1?'Near zero: safe to close K0 now.' : st===1?'Clutch is slipping: heat and wear, keep this phase short.':'Open clutch, slip has no effect.';
+  const res=S.Tmax-Math.abs(S.TM);
+  $('vRes').textContent=Math.round(res)+' Nm';
+  $('iRes').textContent= res<1?'Saturated: the e-motor cannot cover request plus K0 torque.': res<60?'Small reserve: a fast start may not be hidden fully.':'Enough reserve for an engine start.';
+  const e=(S.TM-S.Tc)-S.Tdem;
+  $('vErrT').textContent=(e>0?'+':'')+Math.round(e)+' Nm';
+  $('iErrT').textContent= Math.abs(e)<5?'Not noticeable: the start is hidden.': Math.abs(e)<25?'Slight tug or push, a sensitive driver may notice.':'Clear jolt: the car pulls or sags during the start.';
+  $('vErrT').style.color=Math.abs(e)<5?'':C.warn;
+  $('lastStart').textContent = S.lastStart ? `Last start (${S.lastStart.g} K0): ${S.lastStart.dur.toFixed(2)} s until K0 locked, peak torque error ${Math.round(S.lastStart.peak)} Nm.` : 'Last start: — press one of the Start engine buttons.';
+}
+
+/* ---------- controls ---------- */
+const DESC={
+  edrive:'Electric driving: K0 open, engine off, the e-motor alone holds the cruise. Start the engine with a slow or a fast K0.',
+  comfort:'Engine start with a slow K0 gradient, 60 Nm crank torque (illustrative). Longer but gentle; small e-motor torque reserve needed.',
+  fast:'Engine start with a fast K0 gradient, 200 Nm crank torque (illustrative). Much quicker, but the e-motor must add 200 Nm on top of the request. Try lowering the e-motor torque limit.',
+  open:'Stop engine: engine torque is ramped to zero, the e-motor takes over, then K0 opens and the engine stops.',
+  regen:'Recuperation: K0 opens so the engine does not waste braking energy as drag; the e-motor brakes with negative torque.',
+};
+function preset(p){
+  $('presetDesc').textContent=DESC[p];
+  if(p==='edrive'){ S.phase='EDRIVE'; S.fired=false; S.TE=0; S.x=0; S.xCmd=0; S.locked=false; S.wE=0; setDem(60); }
+  if(p==='comfort'||p==='fast'){
+    if(S.phase==='EDRIVE'){ S.grad=p==='fast'?'fast':'slow'; S.phase='CRANK'; S.startT=S.t; S.startPeak=0; }
+    else $('presetDesc').textContent='The engine is already running. Press "Stop engine" first, then start again.';
+    if(S.Tdem<0) setDem(60);
+  }
+  if(p==='open'){ if(['HYBRID','CLOSE','RUNUP','CRANK'].includes(S.phase)){ if(S.phase==='CRANK'||S.phase==='RUNUP'){S.TE=0;} S.phase='OPENING'; } }
+  if(p==='regen'){ if(S.phase!=='EDRIVE') S.phase='OPENING'; setDem(-80); }
+  document.querySelectorAll('#presets button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
+}
+function buttons(){
+  const off=S.phase==='EDRIVE';
+  document.querySelectorAll('#presets button').forEach(b=>{ const p=b.dataset.p; b.disabled = (p==='comfort'||p==='fast') ? !off : p==='open' ? (off||S.phase==='OPENING') : false; });
+}
+function setDem(v){ $('sDem').value=v; S.Tdem=v; outs(); }
+function outs(){
+  $('oDem').textContent=S.Tdem+' Nm'; $('oTmax').textContent=S.Tmax+' Nm';
+  $('oErr').textContent=(S.err>0?'+':'')+S.err+' %'; $('oSlow').textContent=S.slow+'×';
+}
+document.querySelectorAll('#presets button').forEach(b=>b.addEventListener('click',()=>preset(b.dataset.p)));
+$('sDem').addEventListener('input',e=>{S.Tdem=+e.target.value;outs();});
+$('sTmax').addEventListener('input',e=>{S.Tmax=+e.target.value;outs();});
+$('sErr').addEventListener('input',e=>{S.err=+e.target.value;outs();});
+$('sSlow').addEventListener('input',e=>{S.slow=+e.target.value;outs();});
+$('btnPlay').addEventListener('click',()=>{S.play=!S.play;$('btnPlay').textContent=S.play?'Pause':'Play';});
+$('btnComp').addEventListener('click',()=>{S.comp=!S.comp;$('btnComp').textContent='E-motor compensation: '+(S.comp?'on':'off');$('btnComp').classList.toggle('on',S.comp);});
+$('btnReset').addEventListener('click',()=>{ Object.assign(S,{t:0,wE:0,wM:1500*Math.PI/30,x:0,xCmd:0,phase:'EDRIVE',locked:false,fired:false,TE:0,hist:[],_lastPush:0,startT:null,lastStart:null}); preset('edrive'); });
+document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>{posSel=+b.dataset.t;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));renderPosText();}));
+
+/* ---------- loop ---------- */
+readColors(); outs(); renderPosText(); preset('edrive');
+if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches){ S.play=false; $('btnPlay').textContent='Play'; }
+// pre-roll so the plots are not empty
+for(let i=0;i<60;i++) step(0.05*S.slow/3);
+let last=performance.now(), frame=0;
+function loop(now){
+  const dt=(now-last)/1000; last=now;
+  if(S.play) step(dt);
+  drawTrain(); drawSpeed(); drawFeel(); drawWho(); drawPos();
+  if(frame++%6===0){ readouts(); buttons(); }
+  requestAnimationFrame(loop);
+}
+readouts();
+requestAnimationFrame(loop);
+window.__S=S; window.__preset=preset; window.__step=step;
+})();
+</script>
+</body>
+</html>

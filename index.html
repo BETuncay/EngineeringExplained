@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engineering Explained</title>
+<meta name="claude:search" content="Index of interactive engineering explainers. Lists an electric cam phaser explainer, a three-part series on brushless DC motors (basics, three-phase PWM playground, six-step versus field-oriented control) and a two-part series on P2 hybrid drivetrains (K0 clutch and its ball-screw actuator), a four-part series on control theory for motor control (feedback, PID, stability, digital and cascade control, trajectories, state space), a three-part series on CAN and CAN FD (arbitration, bit timing, CAN FD, error counters, signal scaling, timeouts) and an XCP page on polling, DAQ and calibration, and a two-part series on UDS diagnostics (ISO-TP, services and sessions, fault codes, flashing), each with a short description and a small drawing.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111418);--ink:light-dark(#16191d,#e8ebef);--mut:light-dark(#5b6470,#9aa3ae);--line:light-dark(#e3e6ea,#2a2f36);--card:light-dark(#f5f6f8,#1a1e24);--head:#1d2126;--vec:light-dark(#7b3fe4,#b08cff);--A:light-dark(#d62839,#ff5d6c);--B:light-dark(#1f6fd1,#5ea4ff);--C:light-dark(#b97f00,#f2b632);--steel:light-dark(#bcc2ca,#3c434d);--org:light-dark(#d9711c,#ff9a4c)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:0 20px}
+header{background:var(--head);color:#eef1f4;padding:40px 0 34px}
+header h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 .3em;font-weight:600}
+header p{margin:0;color:#b9c0c8;max-width:62ch}
+h2{font-size:24px;margin:0 0 6px;font-weight:600;line-height:1.15}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;padding:34px 0 20px}
+.topic{background:var(--card);border-radius:16px;padding:22px;display:grid;grid-template-columns:120px minmax(0,1fr);gap:20px;align-items:start}
+.topic svg{width:120px;height:120px}
+.topic p{margin:0 0 12px;color:var(--mut);font-size:15px}
+a{color:var(--vec)}
+.parts{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.parts a{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;align-items:baseline;min-height:44px;padding:10px 14px;border-radius:10px;background:var(--bg);border:1px solid var(--line);color:var(--ink);text-decoration:none}
+.parts a:hover,.parts a:focus-visible{border-color:var(--vec);outline:none}
+.parts b{color:var(--vec);font-weight:600;flex:none}.parts span{display:block;color:var(--mut);font-size:14px}
+footer{padding:10px 0 40px;font-size:13px;color:var(--mut)}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.topic{grid-template-columns:minmax(0,1fr)}.topic svg{width:96px;height:96px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>Engineering Explained</h1>
+<p>Interactive pages that show mechanisms working. Every page runs in the browser on its own; move the sliders and watch cause and effect.</p>
+</div></header>
+
+<main class="wrap">
+<div class="grid">
+  <article class="topic">
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="40" fill="none" stroke="var(--steel)" stroke-width="6"/>
+      <path d="M50 22 C68 22 74 40 70 54 C66 70 34 70 30 54 C26 40 32 22 50 22Z" fill="var(--org)" opacity=".85" transform="rotate(-20 50 50)"/>
+      <circle cx="50" cy="50" r="6" fill="var(--ink)"/>
+      <rect x="44" y="2" width="12" height="16" rx="2" fill="var(--steel)"/>
+    </svg>
+    <div>
+      <h2>Electric cam phaser</h2>
+      <p>How an electric motor and a gearbox shift valve timing on a four-stroke engine: valve lift, overlap, and harmonic, planetary and cycloidal phaser gearboxes.</p>
+      <ul class="parts"><li><a href="Cam_Phasing/01_Electric_Cam_Phasing.html"><b>→</b><div>Open the explainer<span>One page</span></div></a></li></ul>
+    </div>
+  </article>
+
+  <article class="topic">
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="44" fill="none" stroke="var(--steel)" stroke-width="6"/>
+      <g stroke-width="7" stroke-linecap="round">
+        <line x1="50" y1="12" x2="50" y2="24" stroke="var(--A)"/><line x1="50" y1="76" x2="50" y2="88" stroke="var(--A)"/>
+        <line x1="17" y1="31" x2="27.5" y2="37" stroke="var(--B)"/><line x1="72.5" y1="63" x2="83" y2="69" stroke="var(--B)"/>
+        <line x1="17" y1="69" x2="27.5" y2="63" stroke="var(--C)"/><line x1="72.5" y1="37" x2="83" y2="31" stroke="var(--C)"/>
+      </g>
+      <path d="M50 30 A20 20 0 0 1 50 70 Z" fill="var(--mut)"/><path d="M50 30 A20 20 0 0 0 50 70 Z" fill="var(--steel)"/>
+      <line x1="50" y1="50" x2="64" y2="32" stroke="var(--vec)" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="50" cy="50" r="3" fill="var(--ink)"/>
+    </svg>
+    <div>
+      <h2>BLDC motors</h2>
+      <p>A three-part series, from first principles to field-oriented control. Read in order.</p>
+      <ul class="parts">
+        <li><a href="BLDC_Motor/01_BLDC_Basics.html"><b>1</b><div>BLDC basics<span>current → torque, six switches, PWM, back-EMF</span></div></a></li>
+        <li><a href="BLDC_Motor/02_Three_Phase_PWM_Playground.html"><b>2</b><div>Three-phase PWM playground<span>switch states, SVPWM, voltage vs current</span></div></a></li>
+        <li><a href="BLDC_Motor/03_Six_Step_vs_FOC.html"><b>3</b><div>Six-step vs FOC<span>Hall sensors, commutation, pole pairs, FOC</span></div></a></li>
+      </ul>
+    </div>
+  </article>
+  <article class="topic">
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <rect x="4" y="30" width="30" height="40" rx="4" fill="var(--steel)"/>
+      <rect x="10" y="22" width="18" height="10" rx="2" fill="var(--steel)"/>
+      <line x1="34" y1="50" x2="96" y2="50" stroke="var(--ink)" stroke-width="3"/>
+      <rect x="40" y="26" width="6" height="48" rx="2" fill="var(--org)"/><rect x="48" y="26" width="6" height="48" rx="2" fill="var(--org)" opacity=".6"/>
+      <rect x="60" y="28" width="22" height="44" rx="5" fill="none" stroke="var(--vec)" stroke-width="5"/>
+      <rect x="86" y="36" width="10" height="28" rx="2" fill="var(--steel)"/>
+    </svg>
+    <div>
+      <h2>P2 hybrid</h2>
+      <p>A parallel hybrid with the e-motor between engine and gearbox: how the K0 clutch couples the engine, and how its actuator finds the kiss point.</p>
+      <ul class="parts">
+        <li><a href="P2_Hybrid/01_P2_Module_K0_Clutch.html"><b>1</b><div>P2 module and K0 clutch<span>electric driving, engine start, hybrid modes, P0–P4</span></div></a></li>
+        <li><a href="P2_Hybrid/02_K0_Actuator_Ball_Screw.html"><b>2</b><div>K0 actuator: ball screw<span>spindle and ball nut, reference and kiss-point runs</span></div></a></li>
+      </ul>
+    </div>
+  </article>
+  <article class="topic">
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <path d="M6 80 H22 V30" fill="none" stroke="var(--mut)" stroke-width="3" stroke-dasharray="5 4"/>
+      <path d="M6 80 H22 C30 80 30 22 44 24 C56 26 56 36 64 33 C72 30 76 30 96 30" fill="none" stroke="var(--B)" stroke-width="5" stroke-linecap="round"/>
+      <path d="M22 30 H96" fill="none" stroke="var(--mut)" stroke-width="3" stroke-dasharray="5 4"/>
+      <path d="M22 92 V60 C34 70 46 86 96 88" fill="none" stroke="var(--vec)" stroke-width="4" stroke-linecap="round"/>
+    </svg>
+    <div>
+      <h2>Control theory</h2>
+      <p>Feedback for motor control: torque, speed and position loops, from a first-order plant to observers. Read in order.</p>
+      <ul class="parts">
+        <li><a href="Control_Theory/01_Feedback_and_PI.html"><b>1</b><div>Feedback and PI<span>torque vs speed vs position, τ, integral, anti-windup</span></div></a></li>
+        <li><a href="Control_Theory/02_PID_and_Stability.html"><b>2</b><div>PID and stability<span>ωn, ζ, derivative noise, Bode, phase margin, delay</span></div></a></li>
+        <li><a href="Control_Theory/03_Digital_and_Cascade.html"><b>3</b><div>Digital and cascade<span>sampling, compute delay, nested loops, feedforward</span></div></a></li>
+        <li><a href="Control_Theory/04_Trajectories_and_State_Space.html"><b>4</b><div>Trajectories and state space<span>ramp, trapezoid, S-curve, observer, LQR</span></div></a></li>
+      </ul>
+    </div>
+  </article>
+  <article class="topic">
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <path d="M4 40 H18 V60 H30 V40 H42 V60 H66 V40 H96" fill="none" stroke="var(--vec)" stroke-width="4" stroke-linejoin="round"/>
+      <line x1="4" y1="80" x2="96" y2="80" stroke="var(--ink)" stroke-width="3"/><line x1="4" y1="88" x2="96" y2="88" stroke="var(--mut)" stroke-width="3"/>
+      <rect x="10" y="8" width="18" height="14" rx="3" fill="var(--B)"/><rect x="41" y="8" width="18" height="14" rx="3" fill="var(--org)"/><rect x="72" y="8" width="18" height="14" rx="3" fill="var(--steel)"/>
+    </svg>
+    <div>
+      <h2>CAN and CAN FD</h2>
+      <p>The vehicle bus, from bits on two wires to a speed command with timeout. Read in order.</p>
+      <ul class="parts">
+        <li><a href="CAN_Bus/01_Bus_and_Bit_Timing.html"><b>1</b><div>Bus and bit timing<span>dominant vs recessive, arbitration, sample point, length</span></div></a></li>
+        <li><a href="CAN_Bus/02_CAN_FD_and_Errors.html"><b>2</b><div>CAN FD and errors<span>64 bytes, bit rate switch, error passive, bus-off</span></div></a></li>
+        <li><a href="CAN_Bus/03_Signals_to_Messages.html"><b>3</b><div>Signals to messages<span>factor and offset, byte order, cycle, timeout, alive counter</span></div></a></li>
+      </ul>
+    </div>
+  </article>
+  <article class="topic">
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <rect x="4" y="8" width="38" height="26" rx="4" fill="var(--steel)"/>
+      <rect x="54" y="52" width="42" height="42" rx="5" fill="none" stroke="var(--steel)" stroke-width="5"/>
+      <line x1="4" y1="44" x2="96" y2="44" stroke="var(--ink)" stroke-width="3"/>
+      <line x1="23" y1="34" x2="23" y2="44" stroke="var(--ink)" stroke-width="3"/><line x1="75" y1="44" x2="75" y2="52" stroke="var(--ink)" stroke-width="3"/>
+      <g fill="var(--org)"><rect x="62" y="60" width="26" height="6" rx="2"/><rect x="62" y="70" width="26" height="6" rx="2"/></g>
+      <rect x="62" y="80" width="26" height="6" rx="2" fill="var(--vec)"/>
+      <g fill="var(--org)"><rect x="10" y="49" width="6" height="8"/><rect x="20" y="49" width="6" height="8"/><rect x="30" y="49" width="6" height="8"/></g>
+    </svg>
+    <div>
+      <h2>XCP</h2>
+      <p>Measure and calibrate an ECU over CAN while it runs: A2L decoding, polling, DAQ lists, and writing parameters to RAM and flash.</p>
+      <ul class="parts"><li><a href="XCP/01_XCP_Polling_DAQ_Calibration.html"><b>1–3</b><div>Polling, DAQ and calibration<span>SHORT_UPLOAD, ODTs, timestamps, bus load, RAM vs flash</span></div></a></li></ul>
+    </div>
+  </article>
+  <article class="topic">
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <rect x="4" y="30" width="26" height="40" rx="5" fill="none" stroke="var(--steel)" stroke-width="5"/>
+      <rect x="70" y="30" width="26" height="40" rx="5" fill="none" stroke="var(--vec)" stroke-width="5"/>
+      <path d="M34 42 H62 M56 36 L63 42 L56 48" fill="none" stroke="var(--B)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M66 58 H38 M44 52 L37 58 L44 64" fill="none" stroke="var(--org)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div>
+      <h2>UDS diagnostics</h2>
+      <p>How a tester talks to an ECU: ISO-TP frames, services and sessions, fault codes and flashing. Read in order.</p>
+      <ul class="parts">
+        <li><a href="UDS_Diagnostics/01_ISO_TP_and_Services.html"><b>1</b><div>ISO-TP and services<span>SF / FF / CF / FC, +0x40, 7F, 78, sessions, S3</span></div></a></li>
+        <li><a href="UDS_Diagnostics/02_Fault_Codes_and_Flashing.html"><b>2</b><div>Fault codes and flashing<span>debounce, confirm, aging, 0x19 / 0x14, 27 / 34 / 36 / 37</span></div></a></li>
+      </ul>
+    </div>
+  </article>
+</div>
+</main>
+<footer class="wrap">Values on all pages are illustrative and come from simplified models, not from real products.</footer>
+</body>
+</html>

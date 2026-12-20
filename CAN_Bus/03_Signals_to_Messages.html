@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CAN bus 3: Signals to messages</title>
+<meta name="claude:search" content="Interactive explainer on CAN bus, part 3 of 3: signals to messages (physical = raw × factor + offset, Intel vs Motorola byte order) and cyclic monitoring (cycle time, timeout, alive counter).">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#16191d;--muted:#5b6470;--mut:#5b6470;--line:#e3e6ea;--card:#f5f6f8;--head:#1d2126;--vec:#7b3fe4;--A:#1f6fd1;--B:#d9711c;--C:#0b7d64;--err:#d62839;--ok:#15803d;--warn:#b97f00;--dom:#7b3fe4;--rec:#c9ced6;--data:#1f6fd1;--fast:#0b7d64}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+h1,h2,h3{line-height:1.08;margin:0 0 .4em;font-weight:600}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:19px}
+.c-A{color:var(--A);font-weight:600}.c-B{color:var(--B);font-weight:600}.c-C{color:var(--C);font-weight:600}.c-err{color:var(--err);font-weight:600}.c-dom{color:var(--dom);font-weight:600}.c-ok{color:var(--ok);font-weight:600}.c-warn{color:var(--warn);font-weight:600}.c-data{color:var(--data);font-weight:600}.c-fast{color:var(--fast);font-weight:600}
+header{background:var(--head);color:#eef1f4;padding:30px 0 26px}
+header h1{font-size:clamp(32px,4.6vw,50px);margin-bottom:.25em}
+header p{margin:0 0 10px;color:#b9c0c8}
+.toc{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px}.toc a{color:#eef1f4}
+.series{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:14px;color:#9aa3ae;margin:0 0 14px}.series a{color:#cdb8ff}.series b{color:#fff;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:13px;color:var(--mut);padding-top:10px;padding-bottom:2px}.legend b{font-weight:600}
+#play{font:600 14px "IBM Plex Sans",sans-serif;border:0;background:var(--ink);color:#fff;border-radius:10px;padding:0 14px;min-height:36px;cursor:pointer}
+.chap{font-size:15px;color:var(--mut);margin:0 0 6px}
+.mem{font-style:italic;color:var(--vec)!important}
+section{padding:44px 0;border-top:1px solid var(--line)}
+.lead{color:#3d444d;max-width:860px;margin:0 0 16px;font-size:17px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:16px;align-items:start}
+.grid2.eq{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:860px){.grid2,.grid2.eq{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border-radius:14px;padding:10px}
+canvas{display:block;width:100%}
+.cap{font-size:13px;color:var(--muted);margin:4px 4px 0}
+.ctrls{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px 22px;margin-top:14px}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--muted)}
+.ctl output{font:500 14px 'IBM Plex Mono',monospace;color:var(--ink);white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--vec);height:32px;margin:2px 0}
+input[type=range]:focus-visible,button:focus-visible{outline:3px solid var(--vec);outline-offset:2px}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid #cfd4da;border-radius:9px;overflow:hidden;margin-top:4px}
+.seg button{border:0;border-right:1px solid #e1e4e8;background:#fff;color:var(--ink);padding:7px 11px;font:500 14px 'IBM Plex Sans',sans-serif;cursor:pointer;min-height:36px}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--ink);color:#fff}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 6px}
+.presets button{border:1px solid #cfd4da;background:#fff;border-radius:999px;padding:7px 14px;font:500 14px 'IBM Plex Sans',sans-serif;cursor:pointer;min-height:38px;color:var(--ink)}
+.presets button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pdesc{margin:0 0 12px;color:#3d444d;font-size:15px;min-height:1.5em}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:18px}
+.card{border-radius:12px;padding:12px 14px;background:var(--bg);border:1px solid var(--line)}
+.card .k{font-size:13px;color:var(--muted)}
+.card .v{font:600 clamp(22px,2.6vw,30px)/1.2 'IBM Plex Mono',monospace;margin:2px 0 4px}
+.card .i{font-size:14px;line-height:1.4}
+.explain{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:22px;margin-top:20px}
+@media(max-width:860px){.explain{grid-template-columns:minmax(0,1fr)}}
+ol.how{margin:6px 0;padding-left:22px}ol.how li{margin:4px 0}
+.formula{background:#f1ecfd;border-radius:10px;padding:12px 14px;font:15px/1.75 'IBM Plex Mono',monospace;overflow-x:auto;white-space:nowrap}
+.small{font-size:14px;color:var(--muted)}
+.btn{border:1px solid #cfd4da;background:#fff;border-radius:9px;padding:7px 14px;font:500 14px 'IBM Plex Sans',sans-serif;cursor:pointer;min-height:36px;color:var(--ink)}
+.cheat{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:10px}.cheat>div{background:var(--card);border-radius:12px;padding:14px 16px}.cheat h3{margin:0 0 4px}.cheat p{margin:4px 0 0;font-size:15px}
+footer{padding:18px 20px 40px;font-size:13px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div id="pal" hidden><span data-c="ink" style="color:var(--ink)"></span><span data-c="mut" style="color:var(--mut)"></span><span data-c="line" style="color:var(--line)"></span><span data-c="dom" style="color:var(--dom)"></span><span data-c="rec" style="color:var(--rec)"></span><span data-c="A" style="color:var(--A)"></span><span data-c="B" style="color:var(--B)"></span><span data-c="C" style="color:var(--C)"></span><span data-c="err" style="color:var(--err)"></span><span data-c="ok" style="color:var(--ok)"></span><span data-c="warn" style="color:var(--warn)"></span><span data-c="data" style="color:var(--data)"></span><span data-c="fast" style="color:var(--fast)"></span></div>
+<header><div class="wrap">
+<nav class="series" aria-label="Series"><a href="../index.html">All topics</a> <span>·</span> <a href="01_Bus_and_Bit_Timing.html">1 · Bus and bit timing</a> <span>→</span> <a href="02_CAN_FD_and_Errors.html">2 · CAN FD and errors</a> <span>→</span> <b aria-current="page">3 · Signals to messages</b></nav>
+<h1>Signals to messages</h1>
+<p>Move the speed command, break the sender, watch the receiver.</p>
+<nav class="toc"><a href="#s5">5a · Encoding</a><a href="#s6">5b · Cycle, timeout, alive counter</a><a href="#cheat">Cheat sheet</a></nav>
+</div></header>
+<div class="wrap legend"><b style="color:var(--A)">blue = speed signal</b><b style="color:var(--B)">orange = enable bit</b><b style="color:var(--C)">teal = alive counter</b><b style="color:var(--err)">red = timeout / fault</b><b style="color:var(--ok)">green = valid</b><button id="play" type="button">Pause</button><div class="seg" id="slow"><button type="button" data-v="1" class="on">1×</button><button type="button" data-v=".4">0.4×</button><button type="button" data-v=".15">0.15×</button></div></div>
+<section id="s5"><div class="wrap">
+<p class="chap">Chapter 5a</p>
+<h2>Signals to messages: raw × factor + offset</h2>
+<p class="lead">A message is 8 bytes. A <span class="c-A">signal</span> is a group of bits in it. The database (DBC) says where, and how to turn the raw number into rpm.</p>
+<div class="pbox"></div>
+<div class="grid2">
+<div class="panel"><canvas class="flow" style="height:320px"></canvas><p class="cap">Sender: physical → raw → bytes. The receiver does the same backwards.</p></div>
+<div class="panel"><canvas class="bits" style="height:320px"></canvas><p class="cap">Message 0x120 MotorCmd, 8 bytes. Byte 0 is sent first.</p></div>
+</div>
+<div class="cbox"></div>
+<div class="cards"></div>
+<div class="explain">
+<div><ol class="how"><li>Pick factor and offset so the range fits the bits.</li><li>raw = (physical − offset) / factor, rounded.</li><li>Put the raw bits at the start bit, Intel or Motorola order.</li><li>Receiver: physical = raw × factor + offset.</li></ol></div>
+<div><div class="formula">physical = raw × factor + offset<br>range = offset … offset + (2ⁿ − 1) · factor<br>Intel: LSB first byte · Motorola: MSB first byte</div></div>
+</div>
+</div></section>
+
+<section id="s6"><div class="wrap">
+<p class="chap">Chapter 5b</p>
+<h2>Cycle time, timeout, alive counter</h2>
+<p class="lead">The sender repeats the message every cycle. The receiver checks two things: is it <span class="c-ok">still coming</span>, and is the <span class="c-C">counter moving</span>? If not → <span class="c-err">timeout</span>, safe substitute value.</p>
+<div class="pbox"></div>
+<div class="panel"><canvas class="tl" style="height:330px"></canvas><p class="cap">Last 300 ms, slowed down 10×. Speed command 1500 rpm.</p></div>
+<div class="cbox"></div>
+<div class="cards"></div>
+<div class="explain">
+<div><ol class="how"><li>Sender: every cycle, counter + 1 (0…15, wraps).</li><li>Receiver: new counter = last + 1 → valid, restart the timer.</li><li>Same counter → stale (sender stuck), not valid.</li><li>No valid frame for the timeout → use the substitute (0 rpm) and ramp down.</li></ol></div>
+<div><div class="formula">valid: ctr_new = (ctr_old + 1) mod 16<br>timeout: t − t_last_valid &gt; n · cycle<br>typical n = 3…10</div></div>
+</div>
+</div></section>
+
+<section id="cheat"><div class="wrap"><h2>Cheat sheet</h2><div class="cheat">
+<div><h3>Scaling</h3><p>physical = raw × factor + offset. Factor = resolution, offset = start of the range.</p><p class="mem">Multiply, then shift.</p></div>
+<div><h3>Byte order</h3><p>Intel: low byte first. Motorola: high byte first. Wrong order = wild values.</p><p class="mem">Intel starts small.</p></div>
+<div><h3>Timeout</h3><p>No valid frame for n cycles → substitute value, safe state.</p><p class="mem">Silence is a fault.</p></div>
+<div><h3>Alive counter</h3><p>Must step by one each frame. Frozen = sender alive on the bus but stuck.</p><p class="mem">Same number, same old news.</p></div>
+</div><p style="margin-top:26px">Series done. Back to <a href="../index.html" style="color:var(--vec)">all topics</a>.</p></div></section>
+
+<footer class="wrap">Illustrative message layout (0x120 MotorCmd), not a real DBC. Timeout and counter rules vary by project; many use a checksum or E2E profile in addition.</footer>
+<script>
+{
+'use strict';
+const $=s=>document.querySelector(s);
+const FONT="'IBM Plex Sans', system-ui, sans-serif",MONO="'IBM Plex Mono', monospace";
+const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+const C={};
+document.querySelectorAll('#pal span').forEach(s=>C[s.dataset.c]=getComputedStyle(s).color);
+const fnum=v=>String(+(+v).toPrecision(3));
+const hex=(v,n)=>'0x'+v.toString(16).toUpperCase().padStart(n,'0');
+function fit(cv){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1,w=Math.max(1,Math.round(r.width*d)),h=Math.max(1,Math.round(r.height*d));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,r.width,r.height);return{g,w:r.width,h:r.height};}
+function txt(g,s,x,y,col,o={}){g.font=(o.b===false?'':'600 ')+(o.s||12)+'px '+(o.mono?MONO:FONT);g.fillStyle=col;g.textAlign=o.a||'left';g.textBaseline=o.bl||'middle';g.fillText(s,x,y);}
+function rrect(g,x,y,w,h,r){g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h);}
+function ticks(a,b,n){if(!(b>a))return[a];const s0=(b-a)/n,m=Math.pow(10,Math.floor(Math.log10(s0))),f=s0/m,s=(f<1.5?1:f<3?2:f<7?5:10)*m,o=[];for(let v=Math.ceil(a/s-1e-9)*s;v<=b+1e-9*s;v+=s)o.push(Math.abs(v)<s*1e-6?0:v);return o;}
+
+const W=[];
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.target._w)e.target._w.visible=e.isIntersecting;}),{rootMargin:'150px'});
+function widget(w){W.push(w);w.visible=false;w.el._w=w;io.observe(w.el);if(w.compute)w.compute();}
+function ui(w,k,fromInput){const u=w.ui[k],v=w.p[k];if(u.seg){u.seg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===String(v)));return;}
+ if(!fromInput)u.inp.value=u.d.log?1000*Math.log(v/u.d.min)/Math.log(u.d.max/u.d.min):v;u.out.textContent=u.d.fmt?u.d.fmt(v):String(v);}
+function controls(host,w,defs){const box=document.createElement('div');box.className='ctrls';host.appendChild(box);w.p=w.p||{};w.ui=w.ui||{};
+ for(const d of defs){const c=document.createElement('div');c.className='ctl';w.p[d.k]=d.v;
+  if(d.seg){c.innerHTML='<label><span></span></label><div class="seg"></div>';c.querySelector('span').textContent=d.label;const sg=c.querySelector('.seg');
+   for(const [v,t] of d.seg){const b=document.createElement('button');b.type='button';b.textContent=t;b.dataset.v=v;b.onclick=()=>{w.p[d.k]=typeof d.v==='number'?+v:v;ui(w,d.k);w.compute&&w.compute();};sg.appendChild(b);}
+   w.ui[d.k]={seg:sg,d,box:c};}
+  else{c.innerHTML='<label><span></span><output></output></label><input type="range">';c.querySelector('span').textContent=d.label;const inp=c.querySelector('input');
+   if(d.log){inp.min=0;inp.max=1000;inp.step=1;}else{inp.min=d.min;inp.max=d.max;inp.step=d.step;}
+   inp.setAttribute('aria-label',d.label);
+   inp.oninput=()=>{let v=d.log?d.min*Math.pow(d.max/d.min,inp.value/1000):+inp.value;if(d.log&&d.round)v=Math.round(v);w.p[d.k]=v;ui(w,d.k,true);w.compute&&w.compute();};
+   w.ui[d.k]={inp,out:c.querySelector('output'),d,box:c};}
+  box.appendChild(c);ui(w,d.k);}
+ w.set=vals=>{Object.assign(w.p,vals);for(const k in w.ui)ui(w,k);w.compute&&w.compute();w.reset&&w.reset();};}
+function presets(host,w,list){const bar=document.createElement('div');bar.className='presets';const desc=document.createElement('p');desc.className='pdesc';host.appendChild(bar);host.appendChild(desc);
+ list.forEach((p,j)=>{const b=document.createElement('button');b.type='button';b.textContent=p[0];if(!j)b.classList.add('on');b.onclick=()=>{bar.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');desc.textContent=p[2];w.set(p[1]);};bar.appendChild(b);});
+ desc.textContent=list[0][2];}
+function cards(host,n){const out=[];for(let i=0;i<n;i++){const c=document.createElement('div');c.className='card';c.innerHTML='<div class="k"></div><div class="v"></div><div class="i"></div>';host.appendChild(c);out.push(c);}return out;}
+function sc(c,k,v,i,col){c.children[0].textContent=k;c.children[1].textContent=v;c.children[1].style.color=col||'';c.children[2].textContent=i;}
+
+// ---------- Chapter 5a: encoding ----------
+{
+const root=$('#s5'),w={el:root},S={ctr:0,acc:0};
+const flow=root.querySelector('.flow'),bits=root.querySelector('.bits');
+controls(root.querySelector('.cbox'),w,[
+ {k:'phys',label:'Speed command',min:-5000,max:9000,step:.5,v:1500,fmt:v=>v.toFixed(1)+' rpm'},
+ {k:'f',label:'Factor',seg:[['0.125','0.125'],['0.5','0.5'],['1','1']],v:.5},
+ {k:'off',label:'Offset',seg:[['0','0'],['-16000','−16000']],v:-16000},
+ {k:'ord',label:'Byte order',seg:[['intel','Intel (little endian)'],['moto','Motorola (big endian)']],v:'intel'},
+ {k:'en',label:'Enable bit',seg:[['1','1'],['0','0']],v:1}]);
+presets(root.querySelector('.pbox'),w,[
+ ['0.5 rpm/bit, offset −16000',{phys:1500,f:.5,off:-16000,ord:'intel'},'16 bits cover −16000 … +16767.5 rpm in 0.5 rpm steps. Negative speeds work.'],
+ ['No offset, negative speed',{phys:-500,f:.5,off:0,ord:'intel'},'Unsigned raw with offset 0 cannot hold −500 rpm: the value is clamped to 0.'],
+ ['Fine factor 0.125',{phys:9000,f:.125,off:0,ord:'intel'},'Finer steps, smaller range: 0 … 8191.9 rpm. 9000 rpm overflows.'],
+ ['Motorola',{phys:1500,f:.5,off:-16000,ord:'moto'},'Same raw value, bytes swapped: the high byte goes first.']]);
+const cs=cards(root.querySelector('.cards'),4);
+w.compute=function(){const {phys,f,off,ord}=w.p,rf=(phys-off)/f,raw=Math.round(rf),ovf=raw<0||raw>65535,rc=clamp(raw,0,65535);
+ w.d={raw,rc,ovf,back:rc*f+off,lo:rc&255,hi:rc>>8,ord};w.dirty=true;};
+w.step=dt=>{S.acc+=dt;if(S.acc>.7){S.acc=0;S.ctr=(S.ctr+1)%16;w.dirty=true;}};
+const bytesNow=()=>{const d=w.d,b=new Array(8).fill(0);if(d.ord==='intel'){b[0]=d.lo;b[1]=d.hi;}else{b[0]=d.hi;b[1]=d.lo;}b[2]=+w.p.en;b[7]=S.ctr;return b;};
+const own=(B,bit)=>B<2?'A':B===2&&bit===0?'B':B===7&&bit<4?'C':null;
+w.draw=function(){const d=w.d,b=bytesNow(),ocol=o=>o?C[o]:'#c9ced6';
+ {const {g,w:W,h:H}=fit(flow),cx=W/2;let y=22;
+  txt(g,'physical',cx,y,C.mut,{s:12,a:'center',b:false});txt(g,w.p.phys.toFixed(1)+' rpm',cx,y+24,C.A,{s:24,a:'center',mono:true});y+=52;
+  const arrow=(s)=>{g.strokeStyle=C.mut;g.lineWidth=1.5;g.beginPath();g.moveTo(cx,y);g.lineTo(cx,y+20);g.stroke();g.fillStyle=C.mut;g.beginPath();g.moveTo(cx-5,y+15);g.lineTo(cx+5,y+15);g.lineTo(cx,y+22);g.fill();txt(g,s,cx+12,y+11,C.dom,{s:12});y+=30;};
+  arrow('(phys − '+(w.p.off<0?'(−16000)':'0')+') ÷ '+w.p.f);
+  txt(g,'raw',cx,y,C.mut,{s:12,a:'center',b:false});txt(g,d.rc+'  =  '+hex(d.rc,4),cx,y+22,d.ovf?C.err:C.ink,{s:20,a:'center',mono:true});
+  if(d.ovf)txt(g,'out of range: '+d.raw+' → clamped',cx,y+44,C.err,{s:12,a:'center'});y+=d.ovf?58:44;
+  arrow(d.ord==='intel'?'split: low byte first':'split: high byte first');
+  const bw=Math.min(42,(W-20)/8-4),x0=cx-(8*(bw+4)-4)/2;
+  b.forEach((v,i)=>{const o=i<2?'A':i===2?'B':i===7?'C':null,x=x0+i*(bw+4);g.fillStyle=o?ocol(o):'#eef0f3';g.globalAlpha=o?.9:1;rrect(g,x,y,bw,30,5);g.fill();g.globalAlpha=1;txt(g,v.toString(16).toUpperCase().padStart(2,'0'),x+bw/2,y+15,o?'#fff':C.mut,{s:13,a:'center',mono:true});txt(g,'B'+i,x+bw/2,y+40,C.mut,{s:10,a:'center',b:false});});y+=50;
+  arrow('receiver: raw × '+w.p.f+' + ('+w.p.off+')');
+  txt(g,d.back.toFixed(1)+' rpm',cx,y+10,d.ovf?C.err:C.ok,{s:20,a:'center',mono:true});}
+ {const {g,w:W,h:H}=fit(bits),L=60,R=W<520?70:118,T=26,cw=(W-L-R)/8,ch=(H-T-6)/8;
+  for(let k=0;k<8;k++)txt(g,'bit '+(7-k),L+k*cw+cw/2,12,C.mut,{s:cw<34?9:10,a:'center',b:false});
+  for(let B=0;B<8;B++){const y=T+B*ch;txt(g,'byte '+B,4,y+ch/2,C.mut,{s:11,b:false});
+   for(let k=0;k<8;k++){const bit=7-k,o=own(B,bit),v=b[B]>>bit&1,x=L+k*cw;g.fillStyle=o?ocol(o):'#f5f6f8';g.globalAlpha=o?(v?.95:.28):1;rrect(g,x+1.5,y+1.5,cw-3,ch-3,4);g.fill();g.globalAlpha=1;txt(g,String(v),x+cw/2,y+ch/2,o?(v?'#fff':ocol(o)):'#b9bec6',{s:13,a:'center',mono:true});}
+   const lb=d.ord==='intel'?['speed lo','speed hi']:['speed hi','speed lo'],tag=B<2?[lb[B],C.A]:B===2?['enable',C.B]:B===7?['alive',C.C]:null;
+   txt(g,hex(b[B],2),W-R+6,y+ch/2,C.ink,{s:12,mono:true,b:false});if(tag&&R>100)txt(g,tag[0],W-R+44,y+ch/2,tag[1],{s:11});}}
+};
+w.read=function(){const d=w.d,f=w.p.f,o=w.p.off;
+ sc(cs[0],'Raw value',String(d.rc),hex(d.rc,4)+(d.ovf?' (clamped, wanted '+d.raw+')':'')+', 16 bits unsigned.',d.ovf?C.err:C.A);
+ sc(cs[1],'Resolution',f+' rpm','One raw step. Finer factor = smaller range.',C.ink);
+ sc(cs[2],'Range',o+' … '+(o+65535*f),'rpm, with 16 bits at this factor and offset.',C.dom);
+ sc(cs[3],'Payload on the bus',bytesNow().map(v=>v.toString(16).toUpperCase().padStart(2,'0')).join(' '),'What a CAN trace shows. Byte 7 changes: the alive counter.',C.ink);cs[3].children[1].style.fontSize='19px';cs[2].children[1].style.fontSize='22px';};
+widget(w);
+}
+// ---------- Chapter 5b: cycle, timeout, alive counter ----------
+{
+const root=$('#s6'),w={el:root};const cv=root.querySelector('.tl');
+const WIN=300,CMD=1500,RAMP=15;let seed=11;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;};
+const S={};
+controls(root.querySelector('.cbox'),w,[
+ {k:'cyc',label:'Cycle time',min:5,max:50,step:5,v:10,fmt:v=>v+' ms'},
+ {k:'n',label:'Timeout',min:2,max:10,step:1,v:5,fmt:v=>v+' × cycle'},
+ {k:'fault',label:'Fault',seg:[['none','None'],['loss','30 % frames lost'],['stop','Sender stops'],['frozen','Counter frozen']],v:'none'}]);
+presets(root.querySelector('.pbox'),w,[
+ ['Healthy',{cyc:10,n:5,fault:'none'},'Every 10 ms a new frame, counter +1. The timer restarts each time.'],
+ ['Lost frames',{cyc:10,n:5,fault:'loss'},'Some frames vanish. The counter jumps, but the timeout is rarely reached.'],
+ ['Sender dead',{cyc:10,n:5,fault:'stop'},'No more frames. After 5 × 10 ms → timeout, speed ramps to 0.'],
+ ['Counter frozen',{cyc:10,n:5,fault:'frozen'},'Frames still arrive, but the counter is stuck: stale data. Also a timeout.'],
+ ['Tight timeout',{cyc:10,n:2,fault:'loss'},'Timeout 2 × cycle: two lost frames in a row already trip it.']]);
+const cs=cards(root.querySelector('.cards'),4);
+w.reset=()=>{Object.assign(S,{t:0,next:0,sctr:0,rctr:-1,lastV:-1e9,st:'valid',spd:CMD,fr:[],hist:[],chk:'–'});S.lastV=0;for(let i=0;i<600;i++)sub(.5);w.dirty=true;};
+w.compute=()=>{w.dirty=true;};w.reset();
+function sub(dt){S.t+=dt;const p=w.p;
+ if(S.t>=S.next){S.next+=p.cyc;if(p.fault!=='stop'){if(p.fault!=='frozen')S.sctr=(S.sctr+1)%16;const lost=p.fault==='loss'&&rnd()<.3;const f={t:S.t,ctr:S.sctr,lost,kind:''};
+   if(!lost){if(S.rctr<0||f.ctr===(S.rctr+1)%16){f.kind='ok';S.lastV=S.t;S.chk='+1 ok';}else if(f.ctr===S.rctr){f.kind='stale';S.chk='frozen';}else{f.kind='jump';S.lastV=S.t;S.chk='jump (frames lost)';}S.rctr=f.ctr;}
+   S.fr.push(f);}}
+ S.st=S.t-S.lastV>p.n*p.cyc?'timeout':'valid';
+ const tgt=S.st==='valid'?CMD:0;S.spd+=clamp(tgt-S.spd,-RAMP*dt,RAMP*dt);
+ S.hist.push([S.t,S.st,S.spd]);}
+w.step=function(dt){let ms=dt*100;while(ms>0){const h=Math.min(.5,ms);sub(h);ms-=h;}
+ while(S.fr.length&&S.fr[0].t<S.t-WIN-5)S.fr.shift();while(S.hist.length&&S.hist[0][0]<S.t-WIN-5)S.hist.shift();};
+w.draw=function(){const {g,w:W,h:H}=fit(cv),L=104,R=12,pw=W-L-R,t1=S.t,t0=t1-WIN,X=t=>L+(t-t0)/WIN*pw;
+ const lanes=[['Sender 0x120',20,40],['Received',74,40],['Receiver',128,34],['Speed used',178,H-178-26]];
+ lanes.forEach(([n,y,h])=>{txt(g,n,6,y+h/2,n==='Speed used'?C.A:C.ink,{s:12});g.fillStyle='#f5f6f8';g.fillRect(L,y,pw,h);});
+ g.save();g.beginPath();g.rect(L,0,pw,H);g.clip();
+ for(const f of S.fr){const x=X(f.t);
+  g.fillStyle=C.C;g.fillRect(x-1,22,2,36);txt(g,String(f.ctr),x+3,30,C.C,{s:10,mono:true});
+  const y=78,s=24;if(f.lost){g.strokeStyle=C.err;g.lineWidth=2;g.beginPath();g.moveTo(x-5,y+8);g.lineTo(x+5,y+18);g.moveTo(x+5,y+8);g.lineTo(x-5,y+18);g.stroke();}
+  else{g.fillStyle=f.kind==='ok'?C.ok:f.kind==='stale'?C.warn:C.dom;rrect(g,x-s/2+2,y+2,s-4,s+6,4);g.fill();txt(g,String(f.ctr),x,y+16,'#fff',{s:10,a:'center',mono:true});}}
+ // receiver band
+ let prev=null;for(const [t,st] of S.hist){const x=X(t);g.fillStyle=st==='valid'?'rgba(21,128,61,.28)':'rgba(214,40,57,.45)';if(prev!=null)g.fillRect(prev,130,x-prev+.6,30);prev=x;}
+ const tE=S.lastV+w.p.n*w.p.cyc;if(S.st==='valid'){g.strokeStyle=C.ink;g.lineWidth=1.5;const xa=X(S.lastV),xb=X(tE);g.beginPath();g.moveTo(xa,164);g.lineTo(xa,170);g.lineTo(xb,170);g.lineTo(xb,164);g.stroke();}
+ // speed
+ const sy=180,sh=H-180-28,Y=v=>sy+sh-v/1700*sh;g.strokeStyle='#d5d9de';g.lineWidth=1;g.setLineDash([4,3]);g.beginPath();g.moveTo(L,Y(CMD));g.lineTo(L+pw,Y(CMD));g.stroke();g.setLineDash([]);
+ g.strokeStyle=C.A;g.lineWidth=2.5;g.beginPath();S.hist.forEach(([t,,v],i)=>{i?g.lineTo(X(t),Y(v)):g.moveTo(X(t),Y(v));});g.stroke();
+ g.restore();
+ txt(g,S.st==='valid'?'valid · timer runs to '+(w.p.n*w.p.cyc)+' ms':'TIMEOUT → substitute 0 rpm',L+6,145,S.st==='valid'?C.ok:C.err,{s:12});
+ txt(g,'1500 rpm',L+pw-4,Y(CMD)-8,C.mut,{s:10,a:'right',b:false});
+ for(let k=0;k<=3;k++){const t=t1-k*100;txt(g,k?'−'+k*100+' ms':'now',X(t),H-10,C.mut,{s:10,a:k?'center':'right',b:false});}
+};
+w.read=function(){const since=S.t-S.lastV,tmo=w.p.n*w.p.cyc;
+ sc(cs[0],'Since last valid frame',fnum(Math.max(0,since).toFixed(1))+' ms',since<w.p.cyc*1.5?'Fresh.':'Getting old…',since>tmo?C.err:C.ok);
+ sc(cs[1],'Timeout',tmo+' ms',w.p.n+' × '+w.p.cyc+' ms. Short = fast reaction, long = robust against lost frames.',C.ink);
+ sc(cs[2],'Receiver',S.st==='valid'?'valid':'timeout',S.st==='valid'?'Uses the received speed command.':'Uses the substitute value: motor ramps to 0 rpm.',S.st==='valid'?C.ok:C.err);
+ sc(cs[3],'Alive counter check',S.chk,S.chk==='frozen'?'Frame arrives but carries old data: not valid, timer keeps running.':S.chk.startsWith('jump')?'Counter skipped: frames were lost, but this one is new.':'Each frame exactly +1.',S.chk==='frozen'?C.warn:C.C);};
+widget(w);
+}
+
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let playing=!reduce,speed=1,last=performance.now(),fr=0;
+$('#play').textContent=playing?'Pause':'Play';
+$('#play').onclick=()=>{playing=!playing;$('#play').textContent=playing?'Pause':'Play';};
+document.querySelectorAll('#slow button').forEach(b=>b.onclick=()=>{speed=+b.dataset.v;document.querySelectorAll('#slow button').forEach(x=>x.classList.toggle('on',x===b));});
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;fr++;
+ for(const w of W){if(!w.visible)continue;try{if(playing&&w.step)w.step(dt*speed);w.draw();if(w.read&&(fr%6===0||w.dirty)){w.read();w.dirty=false;}}catch(e){console.error(e);}}
+ requestAnimationFrame(frame);}
+for(const w of W){if(w.read)w.read();}
+requestAnimationFrame(frame);
+
+}
+</script>
+</body>
+</html>

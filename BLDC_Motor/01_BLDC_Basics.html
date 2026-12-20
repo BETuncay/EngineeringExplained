@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BLDC basics: from battery to torque</title>
+<meta name="claude:search" content="Beginner interactive explainer for brushless DC motors. Animated chapters show how a coil current pulls a permanent-magnet rotor to make torque, how a three-phase inverter of six switches (three half-bridges) connects a battery to the motor coils, and how PWM duty cycle sets average voltage while coil inductance smooths the current. Click switches, drag sliders and watch current paths and torque change.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111418);--ink:light-dark(#16191d,#e8ebef);--mut:light-dark(#5b6470,#9aa3ae);--line:light-dark(#e3e6ea,#2a2f36);--card:light-dark(#f5f6f8,#1a1e24);--head:#1d2126;--A:light-dark(#d62839,#ff5d6c);--B:light-dark(#1f6fd1,#5ea4ff);--C:light-dark(#b97f00,#f2b632);--vec:light-dark(#7b3fe4,#b08cff);--tq:light-dark(#0b7d64,#3dd0a5);--rotN:light-dark(#5d6570,#8d96a1);--rotS:light-dark(#d9dde2,#39414a);--steel:light-dark(#bcc2ca,#3c434d);--cu:light-dark(#c47a3a,#d9914f);--bad:light-dark(#c2185b,#ff6b9e);--emf:light-dark(#c2410c,#ff8a4c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0 0 .4em;font-weight:600}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:19px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}section{padding:44px 0;border-top:1px solid var(--line)}
+.a{color:var(--A);font-weight:600}.b{color:var(--B);font-weight:600}.c{color:var(--C);font-weight:600}.v{color:var(--vec);font-weight:600}.t{color:var(--tq);font-weight:600}.bad{color:var(--bad);font-weight:600}.e{color:var(--emf);font-weight:600}
+.m{color:var(--mut)}canvas{display:block;width:100%}p{max-width:72ch}
+.panel{background:var(--card);border-radius:14px;padding:12px}.cap{font-size:14px;color:var(--mut);margin:8px 4px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--vec);outline-offset:2px}button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+label.sl{display:block;font-size:14px;color:var(--mut)}label.sl b{color:var(--ink);font-weight:600}label.sl output{float:right;font-family:"IBM Plex Mono",monospace;color:var(--ink)}
+input[type=range]{width:100%;height:44px;accent-color:var(--vec);margin:0}
+.f{background:light-dark(#f1ecfd,#241d36);border-radius:12px;padding:16px 18px;margin-top:18px;font-size:15px}.f code{font-family:"IBM Plex Mono",monospace;font-size:16px;display:block;margin:4px 0}
+.chap{font-size:15px;color:var(--mut);margin:0 0 6px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--head);color:#eef1f4;padding:30px 0 26px}
+header h1{margin-top:0;font-size:clamp(32px,4.6vw,50px);margin-bottom:.25em}
+header p{margin:0 0 10px;color:#b9c0c8}header a{color:#cdb8ff}
+.toc{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px}.toc a{color:#eef1f4}
+.series{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:14px;color:#9aa3ae;margin:0 0 14px}.series a{color:#cdb8ff}.series b{color:#fff;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mut);padding-top:10px;padding-bottom:2px}.legend b{font-weight:600}
+</style>
+<header><div class="wrap">
+<nav class="series" aria-label="Series"><a href="../index.html">All topics</a> <span>·</span> <b aria-current="page">1 · BLDC basics</b> <span>→</span> <a href="02_Three_Phase_PWM_Playground.html">2 · Three-phase PWM playground</a> <span>→</span> <a href="03_Six_Step_vs_FOC.html">3 · Six-step vs FOC</a></nav>
+<h1>BLDC basics: from battery to torque</h1>
+<p>Four short chapters, each with a live model you can poke: how coil current turns a magnet, how six switches connect a battery to three coils, how PWM sets the current, and how the spinning motor pushes back. Read them in order.</p>
+<nav class="toc"><a href="#force">1 · Current makes torque</a><a href="#inverter">2 · The wiring: six switches</a><a href="#pwm">3 · PWM sets the current</a><a href="#bemf">4 · Back-EMF and top speed</a><a href="02_Three_Phase_PWM_Playground.html">Next: 2 · Three-phase PWM playground →</a></nav>
+</div></header>
+<div class="wrap legend"><span>Colours on all three pages:</span><b style="color:var(--vec)">violet = current</b><b style="color:var(--ink)">black = voltage</b><b style="color:light-dark(#c2410c,#ff8a4c)">orange = back-EMF</b><b style="color:var(--tq)">green = torque</b><span><b style="color:var(--A)">A</b> <b style="color:var(--B)">B</b> <b style="color:var(--C)">C</b> = the three phases</span></div>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;align-items:start;padding-top:18px}
+#rot{aspect-ratio:1}#tplot{height:300px}
+.c1ctl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 24px;margin-top:14px}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}.c1ctl{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="wrap" id="force" style="padding-top:28px">
+<p class="chap">Chapter 1</p>
+<h2>Current in a coil pulls the magnet around</h2>
+<p>A coil with current becomes a magnet (an <i>electromagnet</i>). Its faces turn into a <b>N</b> and an <b>S</b> pole, and they pull on the rotor's permanent magnet. The pull acts at the rotor's edge, so it twists the shaft: <span class="t">torque = force × radius</span>.</p>
+<div class="hero">
+  <div class="panel">
+    <canvas id="rot" aria-label="Rotor magnet and one coil"></canvas>
+    <p class="cap">One coil, wound on the top and bottom teeth. <span class="v">Violet arrow</span> = the coil current and the magnetic field it makes (points to the face that is S). <span class="t">Green arrows</span> = forces on the rotor's poles; dashed lines show which pole attracts which.</p>
+  </div>
+  <div>
+    <div class="panel"><canvas id="tplot" aria-label="Torque versus rotor angle"></canvas>
+      <p class="cap">Torque for every rotor position at the current setting. The dot is where the rotor is now. Above the line the coil pushes the rotor forward (counter-clockwise), below it pulls it back.</p></div>
+    <div class="row" style="margin-top:14px" role="group" aria-label="Coil current mode">
+      <button id="mFix" aria-pressed="true">Fixed current</button>
+      <button id="mAuto" aria-pressed="false">Flip current at the right moment</button>
+      <button id="push">Give it a push</button>
+      <button id="play1">Pause</button>
+    </div>
+    <div class="c1ctl">
+      <label class="sl" for="cur"><b>Coil current</b><output id="curO"></output><input id="cur" type="range" min="-1" max="1" step="0.05" value="0.8"></label>
+      <p id="c1desc" class="m" style="margin:6px 0 0;font-size:15px"></p>
+    </div>
+  </div>
+</div>
+</main>
+
+<style>
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:22px}
+.card{background:var(--card);border-radius:14px;padding:18px}
+.card .k{font-size:14px;color:var(--mut)}.card .n{font-size:38px;font-weight:600;line-height:1.1;margin:6px 0;font-variant-numeric:tabular-nums}
+.card p{margin:0;font-size:15px}
+@media(max-width:960px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.cards{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="wrap">
+<div class="cards">
+  <div class="card"><div class="k">Torque now</div><div class="n t" id="r1T">–</div><p id="r1Tt"></p></div>
+  <div class="card"><div class="k">Angle: magnet to coil field</div><div class="n v" id="r1A">–</div><p id="r1At"></p></div>
+  <div class="card"><div class="k">Current in the coil</div><div class="n" id="r1I">–</div><p id="r1It"></p></div>
+  <div class="card"><div class="k">Speed</div><div class="n" id="r1W">–</div><p id="r1Wt"></p></div>
+</div>
+<div class="f" style="max-width:780px"><code>T = k · I · sin(angle between coil field and magnet)</code>Torque grows with current <i>I</i> and is largest when the field is 90° away from the magnet. At 0° it's pulling straight in, at 180° straight out: no twist at all. And when the magnet passes the coil, the sign flips, so a fixed current only ever swings the rotor into line. <b>Commutation</b> means flipping (or moving) the current so the pull always stays ahead.</div>
+</div>
+
+<style>
+.inv{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:28px;align-items:start}
+#invc{aspect-ratio:200/165}
+.sw{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.sw button{padding:0 8px}
+.warn{color:var(--bad);font-weight:600}
+@media(max-width:860px){.inv{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="inverter"><div class="wrap">
+<p class="chap">Chapter 2</p>
+<h2>The wiring: three half-bridges, six switches</h2>
+<div class="inv">
+  <div class="panel"><canvas id="invc" aria-label="Three-phase inverter schematic with motor coils"></canvas>
+    <p class="cap">Click a switch in the drawing or use the buttons. <span class="v">Moving dashes</span> show where current flows. Top right: the current arrow (violet) of the three coils together, and the rotor following it.</p></div>
+  <div>
+    <p>Each motor wire (<span class="a">A</span>, <span class="b">B</span>, <span class="c">C</span>) hangs between two switches (in real drives these are transistors, usually MOSFETs). The top one connects it to battery <b>+</b>, the bottom one to <b>−</b>. That pair is a <b>half-bridge</b>. Three of them make a <b>three-phase inverter</b>. (An <i>H-bridge</i> is two half-bridges; it drives a brushed DC motor with two wires.)</p>
+    <p>The three coils meet inside the motor at the <b>star point</b>. Turn on <i>one top switch and one bottom switch in different legs</i>, and current flows in through one coil and out through another.</p>
+    <div class="sw" id="swb"></div>
+    <div class="row"><button id="auto" aria-pressed="false">Run the six-step sequence</button><button id="alloff">All off</button></div>
+    <p id="c2txt" style="margin-top:12px;min-height:5em"></p>
+  </div>
+</div>
+</div></section>
+
+<style>
+.pw{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:28px;align-items:start}
+#pwmc{height:320px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}
+.stats div{background:var(--card);border-radius:12px;padding:10px 14px;font-size:13px;color:var(--mut)}.stats b{display:block;font-size:24px;color:var(--ink);font-variant-numeric:tabular-nums}
+ol{padding-left:1.3em;margin:0}ol li{margin-bottom:.6em}
+@media(max-width:860px){.pw{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section id="pwm"><div class="wrap">
+<p class="chap">Chapter 3</p>
+<h2>PWM: switching fast to set the current</h2>
+<div class="pw">
+  <div>
+    <div class="panel"><canvas id="pwmc" aria-label="Half-bridge driving one coil, with voltage and current traces"></canvas>
+      <p class="cap">Left: one half-bridge feeding one coil (shown as its resistance R and inductance L). Right, scrolling: the voltage on the coil (black) and the <span class="v">coil current</span> it causes; dashed line = average current. Slowed down about 4000×.</p></div>
+    <div class="stats">
+      <div>Average voltage<b id="sV">–</b></div><div>Average current<b id="sI">–</b></div><div>Current ripple<b id="sR">–</b></div><div>Settles after ≈ 3 L/R<b id="sS">–</b></div>
+    </div>
+    <label class="sl" for="duty"><b>Duty cycle</b> (share of time the top switch is on)<output id="dutyO"></output><input id="duty" type="range" min="0" max="100" step="1" value="40"></label>
+    <label class="sl" for="fr"><b>PWM frequency</b><output id="frO"></output><input id="fr" type="range" min="2" max="40" step="1" value="10"></label>
+    <label class="sl" for="tau"><b>Coil time constant L/R</b><output id="tauO"></output><input id="tau" type="range" min="0.05" max="1" step="0.05" value="0.3"></label>
+    <div class="row" style="margin-top:8px"><button id="zero">Start again from zero current</button><button id="play3">Pause</button></div>
+  </div>
+  <div>
+    <h3>How it works</h3>
+    <ol>
+      <li>The battery voltage is fixed. Switching it fully on and off is efficient: a switch that is fully on or fully off wastes almost no power.</li>
+      <li>The <b>duty cycle</b> is the share of each period the top switch is on. 40 % duty on a 24 V battery acts like 9.6 V on average.</li>
+      <li>The coil's inductance <b>L</b> resists fast changes in current, so the current can't follow the on/off steps. It just ripples around an average. When the top switch is off, the current keeps circulating through the bottom switch.</li>
+      <li><b>L/R</b> is how long the current needs to settle: after one L/R it's at 63 %, after three about 95 %. Switching much faster than L/R keeps the ripple small.</li>
+    </ol>
+    <div class="f">
+      <code>V_avg = D · V_bat</code>
+      <code>I_avg = V_avg / R   (motor at standstill)</code>
+      <code>ripple ≈ V_bat · D(1−D) / (L · f)</code>
+      In a BLDC drive, PWM on the active switches sets the current, and current sets the torque (chapter 1). Once the motor spins, it also generates a voltage of its own (back-EMF) that the average voltage has to overcome.
+    </div>
+  </div>
+</div>
+</div></section>
+
+<style>
+.cheat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.cheat .card h3{margin-bottom:.3em;font-size:17px}.cheat .card p{margin:0 0 .5em;font-size:15px}.cheat .mem{font-weight:600}
+@media(max-width:860px){.cheat{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.cheat{grid-template-columns:minmax(0,1fr)}}
+</style>
+<style>
+.b4{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;align-items:start;margin-top:18px}
+#m4{aspect-ratio:1}#e4{height:250px}#t4{height:220px}
+.bud{margin:14px 0 4px}.bud .bar{display:flex;height:34px;border-radius:8px;overflow:hidden;background:var(--line)}
+.bud .bar div{height:100%;transition:none}.bud .lg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;margin-top:6px}
+.s4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
+.s4 div{background:var(--card);border-radius:12px;padding:10px 14px;font-size:13px;color:var(--mut)}.s4 b{display:block;font-size:24px;color:var(--ink);font-variant-numeric:tabular-nums}
+.c4ctl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 24px}
+.dyn4{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:28px;align-items:start;margin-top:10px}
+@media(max-width:860px){.b4,.dyn4{grid-template-columns:minmax(0,1fr)}.s4{grid-template-columns:repeat(2,minmax(0,1fr))}.c4ctl{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="bemf"><div class="wrap">
+<p class="chap">Chapter 4</p>
+<h2>Back-EMF: the spinning motor pushes back</h2>
+<p>Everything together: six-step switching (chapter 2), with PWM setting the voltage (chapter 3), on a rotor that can now spin up. The moving magnets generate a voltage in the coils, the <span class="e">back-EMF</span>, which grows with speed and works against the battery. Speed rises until there's just enough voltage left over to push the current the load needs.</p>
+<div class="b4">
+  <div class="panel"><canvas id="m4" aria-label="Spinning motor with active and floating coils"></canvas>
+    <p class="cap">Lit coils carry current (one in, one out). The <b>dashed</b> coil pair is floating: no current, so the drive can read its back-EMF there.</p></div>
+  <div>
+    <div class="panel"><canvas id="e4" aria-label="Back-EMF of each phase versus rotor angle"></canvas>
+      <p class="cap">Back-EMF of each phase over one electrical turn, on a fixed scale so you can watch it grow with speed. Thick = the floating phase. Dots = its zero crossings; grey band = too small to detect reliably (illustrative threshold).</p></div>
+    <div class="bud" aria-live="polite">
+      <div class="bar" id="bar"><div id="bE" style="background:var(--emf)"></div><div id="bR" style="background:var(--vec)"></div></div>
+      <div class="lg"><span>Battery 24 V, of which PWM applies <b id="lgV">–</b>:</span><span class="e">back-EMF <span id="lgE">–</span></span><span class="v">left to push current, R·i <span id="lgR">–</span></span></div>
+    </div>
+    <p id="c4txt" style="margin:8px 0 0;min-height:3.2em"></p>
+  </div>
+</div>
+<div class="s4"><div>Speed<b id="q1">–</b></div><div>Back-EMF (between the two active wires)<b id="q2">–</b></div><div>Current<b id="q3">–</b></div><div>Torque<b id="q4">–</b></div></div>
+<div class="c4ctl">
+  <label class="sl" for="d4"><b>Duty cycle (throttle)</b><output id="d4O"></output><input id="d4" type="range" min="0" max="100" step="1" value="60"></label>
+  <label class="sl" for="l4"><b>Load torque</b><output id="l4O"></output><input id="l4" type="range" min="0" max="1" step="0.05" value="0.2"></label>
+</div>
+<div class="row" style="margin-top:6px"><button id="r4">Start from standstill</button><button id="play4">Pause</button></div>
+<div class="dyn4">
+  <div><div class="panel"><canvas id="t4" aria-label="Speed and current over time"></canvas>
+    <p class="cap">Last 0.3 s of simulated time (slowed 60×). Top: speed. Bottom: <span class="v">current</span>; the flat top at the start is the drive's 20 A current limit.</p></div></div>
+  <div>
+    <h3>How it works</h3>
+    <ol>
+      <li>At standstill there's no back-EMF, so the whole applied voltage drives current. It would be huge, so the drive limits it.</li>
+      <li>As speed rises, back-EMF rises with it and eats into the voltage. Less is left for R·i, so current and torque fall.</li>
+      <li>Speed settles where the remaining current makes just enough torque for the load. More duty, higher speed. At 100 % duty with no load, back-EMF nearly equals the battery: that's top speed.</li>
+      <li>Set duty below the back-EMF (try 20 % while spinning fast) and current reverses: the motor brakes and feeds energy back.</li>
+    </ol>
+    <div class="f"><code>V_applied = R·i + e,   e = Kₑ · ω</code>Torque comes from current, speed from back-EMF: <b>current ↔ torque, voltage ↔ speed</b>.</div>
+  </div>
+</div>
+<h3 style="margin-top:28px">Back-EMF as a position sensor</h3>
+<p>Back-EMF follows the rotor magnet exactly, so it tells the drive where the rotor is, with no Hall sensors needed. In six-step, the floating phase's back-EMF crosses zero halfway through each 60° step, and the drive switches to the next step 30° after that. FOC uses a software <i>observer</i> that estimates the back-EMF from measured currents and voltages and works out the angle from it. Both fail near standstill, where back-EMF is tiny: the drive starts the motor blind (open loop) or uses other tricks until the signal is big enough.</p>
+</div></section>
+
+<section><div class="wrap">
+<h2>Cheat sheet</h2>
+<div class="cheat">
+  <div class="card"><h3>Current → torque</h3><p>A coil with current is a magnet. It pulls the rotor magnet; pull × radius = torque. More current, more torque.</p><p class="mem">Amps make twist.</p></div>
+  <div class="card"><h3>Commutation</h3><p>The pull reverses once the magnet passes the coil. Switch the current to the next coil just in time so the pull stays ahead.</p><p class="mem">Keep the carrot ahead.</p></div>
+  <div class="card"><h3>Half-bridge</h3><p>Two switches on one wire: top connects to +, bottom to −. Never both at once, or the battery is shorted.</p><p class="mem">One wire, two doors, never both open.</p></div>
+  <div class="card"><h3>Inverter</h3><p>Three half-bridges, six switches. Pick one wire to feed and one to return: 6 combinations, 6 field directions.</p><p class="mem">In one, out another.</p></div>
+  <div class="card"><h3>PWM</h3><p>Switch on and off fast. The on-share (duty) sets the average voltage; the coil's L/R smooths the current.</p><p class="mem">Duty = dimmer for current.</p></div>
+  <div class="card"><h3>Back-EMF</h3><p>A spinning motor is also a generator. Its voltage grows with speed and opposes the battery; when they meet, that's top speed. The floating phase's back-EMF also reveals the rotor position.</p><p class="mem">Inductance resists change, back-EMF resists speed.</p></div>
+</div>
+<p style="margin-top:26px">Ready for the next layer: <a href="02_Three_Phase_PWM_Playground.html" style="color:var(--vec)">2 · Three-phase PWM playground: how six switches make any voltage arrow →</a></p>
+</div></section>
+
+<footer class="wrap" style="padding:18px 20px 40px;font-size:13px;color:var(--mut)">All numbers come from simplified models (24 V battery, 2 Ω coil in chapter 3, a 0.25 Ω-per-phase motor with a 20 A limit in chapter 4, ideal switches, normalised torque in chapter 1), chosen to show the relationships, not taken from a real product.</footer>
+
+<span id="k-ink" style="color:var(--ink);display:none"></span><span id="k-mut" style="color:var(--mut);display:none"></span><span id="k-line" style="color:var(--line);display:none"></span><span id="k-A" style="color:var(--A);display:none"></span><span id="k-B" style="color:var(--B);display:none"></span><span id="k-C" style="color:var(--C);display:none"></span><span id="k-vec" style="color:var(--vec);display:none"></span><span id="k-tq" style="color:var(--tq);display:none"></span><span id="k-rotN" style="color:var(--rotN);display:none"></span><span id="k-rotS" style="color:var(--rotS);display:none"></span><span id="k-steel" style="color:var(--steel);display:none"></span><span id="k-cu" style="color:var(--cu);display:none"></span><span id="k-bg" style="color:var(--bg);display:none"></span><span id="k-card" style="color:var(--card);display:none"></span><span id="k-bad" style="color:var(--bad);display:none"></span><span id="k-emf" style="color:var(--emf);display:none"></span>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const PI=Math.PI,TAU=2*PI,D=PI/180,PH=[0,TAU/3,2*TAU/3],R3=Math.sqrt(3),FONT='"IBM Plex Sans",sans-serif';
+const wrap=a=>{a=(a+PI)%TAU;if(a<0)a+=TAU;return a-PI};
+const S={play:!matchMedia('(prefers-reduced-motion: reduce)').matches,t:0,
+  c1:{th:200*D,w:0,mode:'fix',I:.8},
+  c2:{sw:[0,0,0,0,0,0],auto:false,step:0,tStep:0,th:PI/2,w:0},
+  c3:{t:0,i:0,hist:[],D:.4,f:10e3,tau:.3e-3,slow:4000}};
+let K={},kAge=0;
+function readK(){for(const n of['ink','mut','line','A','B','C','vec','tq','rotN','rotS','steel','cu','bg','card','bad','emf'])K[n]=getComputedStyle($('k-'+n)).color}
+const PC=()=>[K.A,K.B,K.C];
+function alpha(c,a){const m=c.match(/[\d.]+/g);return m?`rgba(${m[0]},${m[1]},${m[2]},${a})`:c}
+function fit(cv){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1,w=Math.round(r.width*d),h=Math.round(r.height*d);
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}const c=cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,w,h);return{c,w:r.width,h:r.height,d}}
+const P=(r,a)=>[r*Math.cos(a),-r*Math.sin(a)];
+function arrow(c,x0,y0,x1,y1,col,lw,hd){c.strokeStyle=col;c.fillStyle=col;c.lineWidth=lw;c.beginPath();c.moveTo(x0,y0);c.lineTo(x1,y1);c.stroke();
+  const a=Math.atan2(y1-y0,x1-x0);c.beginPath();c.moveTo(x1+Math.cos(a)*hd*.3,y1+Math.sin(a)*hd*.3);c.lineTo(x1-Math.cos(a-.45)*hd,y1-Math.sin(a-.45)*hd);c.lineTo(x1-Math.cos(a+.45)*hd,y1-Math.sin(a+.45)*hd);c.closePath();c.fill()}
+function rotor(c,r,th,p){c.fillStyle=K.rotS;c.beginPath();c.arc(0,0,r,0,TAU);c.fill();c.fillStyle=K.rotN;c.beginPath();c.moveTo(0,0);c.arc(0,0,r,-th-PI/2,-th+PI/2);c.closePath();c.fill();
+  if(p){c.font=`700 ${r*.27}px ${FONT}`;c.textAlign='center';c.textBaseline='middle';let[x,y]=P(r*.62,th);c.fillStyle=K.bg;c.fillText('N',x,y);[x,y]=P(r*.62,th+PI);c.fillStyle=K.ink;c.fillText('S',x,y)}
+  c.fillStyle=K.ink;c.beginPath();c.arc(0,0,r*.1,0,TAU);c.fill()}
+
+/* ================= Chapter 1: one coil, one magnet ================= */
+const AX=PI/2; // coil field axis (up)
+const c1I=()=>{const s=S.c1;return s.mode==='fix'?s.I:Math.abs(s.I)*(Math.sin(AX-s.th)>=0?1:-1)};
+const c1T=(th,I)=>I*Math.sin(AX-th);
+function step1(dt){const s=S.c1,n=Math.ceil(dt/1e-3),h=dt/n;for(let i=0;i<n;i++){const T=c1T(s.th,c1I());s.w+=(20*T-1.5*s.w)*h;s.th=(s.th+s.w*h)%TAU;if(s.th<0)s.th+=TAU}}
+function draw1(){
+  const{c,w,d}=fit($('rot'));const sc=w/100;c.setTransform(d*sc,0,0,d*sc,d*w/2,d*w/2);c.lineCap='round';
+  const s=S.c1,I=c1I(),T=c1T(s.th,I);
+  c.fillStyle=K.steel;c.beginPath();c.arc(0,0,48,0,TAU);c.arc(0,0,42,0,TAU,true);c.fill();
+  for(const sg of[1,-1]){const a=AX+(sg<0?PI:0),cur=I*sg;c.save();c.rotate(-a);
+    c.fillStyle=K.steel;c.fillRect(25,-6,18,12);c.fillRect(23,-14,3,28);
+    c.fillStyle=alpha(K.cu,.25+.6*Math.min(1,Math.abs(I)));c.fillRect(29,-10,11,20);
+    c.strokeStyle=alpha(K.cu,.9);c.lineWidth=.5;for(let y=-9;y<=9;y+=2){c.beginPath();c.moveTo(29,y);c.lineTo(40,y);c.stroke()}
+    if(Math.abs(cur)>.04)for(const side of[1,-1]){const into=(cur>0)===(side>0),cy=side*13.5;c.strokeStyle=K.ink;c.fillStyle=K.bg;c.lineWidth=.6;c.beginPath();c.arc(34.5,cy,2.3,0,TAU);c.fill();c.stroke();
+      if(into){c.beginPath();c.moveTo(33.1,cy-1.4);c.lineTo(35.9,cy+1.4);c.moveTo(35.9,cy-1.4);c.lineTo(33.1,cy+1.4);c.stroke()}else{c.fillStyle=K.ink;c.beginPath();c.arc(34.5,cy,.8,0,TAU);c.fill()}}
+    c.restore();
+    if(Math.abs(cur)>.04){const[x,y]=P(24.5,a);c.fillStyle=K.ink;c.font=`700 4px ${FONT}`;c.textAlign='center';c.textBaseline='middle';c.fillText(cur>0?'S':'N',x+(sg>0?9:-9),y)}}
+  // attraction lines
+  if(Math.abs(I)>.04){const sFace=I>0?AX:AX+PI;c.setLineDash([1.2,1.4]);c.lineWidth=.5;c.strokeStyle=K.mut;
+    for(const[pa,fa]of[[s.th,sFace],[s.th+PI,sFace+PI]]){const[x1,y1]=P(19,pa),[x2,y2]=P(23,fa);c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke()}c.setLineDash([])}
+  rotor(c,19,s.th,true);
+  if(Math.abs(I)>.04){const L=6+18*Math.abs(I);const[ex,ey]=P(L*Math.sign(I),AX);arrow(c,0,0,ex,ey,alpha(K.vec,.85),1.3,3.4)}
+  if(Math.abs(T)>.03)for(const pa of[s.th,s.th+PI]){const[x,y]=P(19.5,pa),dir=pa+Math.sign(T)*PI/2,L=13*Math.abs(T);const[dx,dy]=P(L,dir);arrow(c,x,y,x+dx,y+dy,K.tq,1.3,3)}
+}
+function plot1(){
+  const{c,w,h,d}=fit($('tplot'));c.setTransform(d,0,0,d,0,0);const s=S.c1;
+  const L=40,R=w-14,X=a=>L+(R-L)*a/360,top=16,bot=h-28,Y=v=>top+(1.1-v)/2.2*(bot-top);
+  c.font=`12px ${FONT}`;c.textBaseline='middle';c.strokeStyle=K.line;c.lineWidth=1;
+  for(let a=0;a<=360;a+=90){c.beginPath();c.moveTo(X(a),top);c.lineTo(X(a),bot);c.stroke();c.fillStyle=K.mut;c.textAlign='center';c.fillText(a+'°',X(a),h-12)}
+  for(const v of[-1,0,1]){c.beginPath();c.moveTo(L,Y(v));c.lineTo(R,Y(v));c.stroke();c.fillStyle=K.mut;c.textAlign='right';c.fillText(v,L-6,Y(v))}
+  const Ifor=a=>s.mode==='fix'?s.I:Math.abs(s.I)*(Math.sin(AX-a)>=0?1:-1);
+  c.fillStyle=alpha(K.tq,.12);c.beginPath();c.moveTo(X(0),Y(0));for(let a=0;a<=360;a+=2)c.lineTo(X(a),Y(c1T(a*D,Ifor(a*D))));c.lineTo(X(360),Y(0));c.fill();
+  c.strokeStyle=K.tq;c.lineWidth=2.4;c.beginPath();for(let a=0;a<=360;a+=2){const x=X(a),y=Y(c1T(a*D,Ifor(a*D)));a?c.lineTo(x,y):c.moveTo(x,y)}c.stroke();
+  c.textAlign='left';c.fillStyle=K.tq;c.fillText('torque',L+6,top+6);
+  if(s.mode==='auto'&&Math.abs(s.I)>.05){c.fillStyle=K.mut;c.textAlign='center';c.fillText('dead spot',X(90),Y(0)+14);c.fillText('dead spot',X(270),Y(0)+14)}
+  const a=s.th/D,T=c1T(s.th,c1I());c.fillStyle=K.ink;c.beginPath();c.arc(X(a),Y(T),6,0,TAU);c.fill();c.fillStyle=K.bg;c.beginPath();c.arc(X(a),Y(T),2.5,0,TAU);c.fill();
+  c.fillStyle=K.mut;c.textAlign='right';c.fillText('rotor angle (north pole, 0° = right)',R,top+6);
+}
+function read1(){const s=S.c1,I=c1I(),T=c1T(s.th,I),ang=wrap(AX-s.th)/D*(Math.sign(I)||1)+(I<0?0:0);
+  $('r1T').textContent=T.toFixed(2);
+  $('r1Tt').textContent=Math.abs(T)<.05?(Math.abs(I)<.05?'No current, no torque.':'Current flows, but the pull goes straight through the shaft: no twist.'):T>0?'The pull twists the rotor forward (counter-clockwise).':'The pull twists the rotor backward: the coil is braking it.';
+  const fa=I>=0?AX:AX+PI,rel=Math.round(wrap(fa-s.th)/D);$('r1A').textContent=Math.abs(I)<.04?'–':rel+'°';
+  $('r1At').textContent=Math.abs(I)<.04?'No field without current.':Math.abs(Math.abs(rel)-90)<15?'Near 90°: best leverage, most torque per amp.':Math.abs(rel)<20?'Nearly lined up: the pull points at the shaft.':'Part of the pull is wasted pushing on the bearing.';
+  $('r1I').textContent=(I>=0?'+':'−')+Math.abs(I).toFixed(2);$('r1It').textContent=s.mode==='fix'?'Always the same direction. Change it with the slider.':'Direction flips each time the magnet passes the coil: that flip is commutation.';
+  const rpm=s.w*60/TAU;$('r1W').textContent=Math.round(rpm)+' rpm';
+  $('r1Wt').textContent=Math.abs(rpm)<3?(s.mode==='fix'?'Stopped, lined up with the field. A fixed current only makes a compass needle.':'Stopped on a dead spot. Give it a push.'):s.mode==='fix'?'Swinging back and forth; friction will stop it in line with the field.':'Keeps turning because the pull is always ahead. The torque still drops to zero twice per turn: real motors use three coils to fill those gaps.'}
+function setMode1(m){S.c1.mode=m;$('mFix').setAttribute('aria-pressed',m==='fix');$('mAuto').setAttribute('aria-pressed',m==='auto');
+  $('c1desc').textContent=m==='fix'?'Try it: the rotor swings to line up with the field and stops. Reverse the current and it flips round to the other side.':'Now the current reverses every half turn, at the moment the north pole passes the coil, so the pull is always ahead of the magnet and the rotor keeps going.'}
+$('mFix').onclick=()=>setMode1('fix');$('mAuto').onclick=()=>{setMode1('auto');if(Math.abs(S.c1.w)<1)S.c1.w+=2};
+$('push').onclick=()=>{S.c1.w+=3};
+$('cur').addEventListener('input',e=>{S.c1.I=+e.target.value;$('curO').textContent=(+e.target.value).toFixed(2)});$('curO').textContent=S.c1.I.toFixed(2);
+setMode1('fix');
+
+/* ================= Chapter 2: inverter ================= */
+const SEQ=[[1,2],[1,0],[2,0],[2,1],[0,1],[0,2]]; // [high leg, low leg]
+const LX=[50,85,120],NAMES=['A','B','C'];
+function c2state(){const sw=S.c2.sw,short=[0,1,2].filter(k=>sw[2*k]&&sw[2*k+1]);
+  const V=[0,1,2].map(k=>sw[2*k]&&!sw[2*k+1]?1:!sw[2*k]&&sw[2*k+1]?0:null);
+  const con=[0,1,2].filter(k=>V[k]!==null);let i=[0,0,0];
+  if(!short.length&&con.length>=2){const st=con.reduce((a,k)=>a+V[k],0)/con.length;i=[0,1,2].map(k=>V[k]===null?0:2*(V[k]-st))}
+  return{short,V,i}}
+function vec(i){return[(2/3)*(i[0]-.5*i[1]-.5*i[2]),(1/R3)*(i[1]-i[2])]}
+function step2(dt){const s=S.c2;
+  if(s.auto){s.tStep+=dt;if(s.tStep>.9){s.tStep=0;s.step=(s.step+1)%6;setSeq(s.step)}}
+  const{i}=c2state(),[a,b]=vec(i),m=Math.hypot(a,b),ps=Math.atan2(b,a);const n=Math.ceil(dt/1e-3),h=dt/n;
+  for(let k=0;k<n;k++){s.w+=(m>.01?40*m*Math.sin(ps-s.th):0)*h-5*s.w*h;s.th=(s.th+s.w*h)%TAU}}
+function setSeq(k){const[hi,lo]=SEQ[k];S.c2.sw=[0,0,0,0,0,0];S.c2.sw[2*hi]=1;S.c2.sw[2*lo+1]=1;syncSw()}
+function syncSw(){document.querySelectorAll('[data-sw]').forEach(b=>b.setAttribute('aria-pressed',!!S.c2.sw[+b.dataset.sw]))}
+$('swb').innerHTML=[0,1,2].map(k=>`<button data-sw="${2*k}" aria-pressed="false"><span class="${'abc'[k]}">${NAMES[k]}</span> top (+)</button>`).join('')+[0,1,2].map(k=>`<button data-sw="${2*k+1}" aria-pressed="false"><span class="${'abc'[k]}">${NAMES[k]}</span> bottom (−)</button>`).join('');
+function toggleSw(n){S.c2.sw[n]^=1;if(S.c2.auto){S.c2.auto=false;$('auto').setAttribute('aria-pressed',false)}syncSw()}
+$('swb').addEventListener('click',e=>{const b=e.target.closest('[data-sw]');if(b)toggleSw(+b.dataset.sw)});
+$('auto').onclick=()=>{S.c2.auto=!S.c2.auto;$('auto').setAttribute('aria-pressed',S.c2.auto);if(S.c2.auto){S.c2.tStep=0;setSeq(S.c2.step)}};
+$('alloff').onclick=()=>{S.c2.auto=false;$('auto').setAttribute('aria-pressed',false);S.c2.sw=[0,0,0,0,0,0];syncSw()};
+let inv={sc:1};
+$('invc').addEventListener('click',e=>{const r=$('invc').getBoundingClientRect(),x=(e.clientX-r.left)/inv.sc,y=(e.clientY-r.top)/inv.sc;
+  for(let k=0;k<3;k++)for(const[hl,yc]of[[0,35],[1,75]])if(Math.abs(x-LX[k])<9&&Math.abs(y-yc)<12)toggleSw(2*k+hl)});
+function draw2(){
+  const{c,w,d}=fit($('invc'));const sc=w/200;inv.sc=sc;c.setTransform(d*sc,0,0,d*sc,0,0);c.lineCap='round';c.lineJoin='round';
+  const s=S.c2,{short,i}=c2state(),pc=PC(),dash=-(S.t*25)%10;
+  const ln=(pts,col,lw)=>{c.strokeStyle=col;c.lineWidth=lw;c.beginPath();pts.forEach(([x,y],j)=>j?c.lineTo(x,y):c.moveTo(x,y));c.stroke()};
+  const ink=K.mut;
+  // rails + battery
+  ln([[16,15],[LX[2],15]],ink,.8);ln([[16,95],[LX[2]+20,95]],ink,.8);ln([[16,15],[16,48]],ink,.8);ln([[16,58],[16,95]],ink,.8);
+  c.strokeStyle=K.ink;c.lineWidth=1.2;c.beginPath();c.moveTo(9,48);c.lineTo(23,48);c.stroke();c.lineWidth=2.2;c.beginPath();c.moveTo(12,53);c.lineTo(20,53);c.stroke();c.lineWidth=1.2;c.beginPath();c.moveTo(9,58);c.lineTo(23,58);c.stroke();
+  c.font=`600 5px ${FONT}`;c.fillStyle=K.ink;c.textAlign='left';c.textBaseline='middle';c.fillText('+',4,12);c.fillText('−',4,98);c.font=`4px ${FONT}`;c.fillStyle=K.mut;c.fillText('battery',2,66);
+  c.fillText('+ rail',24,11);c.fillText('− rail',24,99.5);
+  // legs
+  for(let k=0;k<3;k++){const x=LX[k];ln([[x,15],[x,26]],ink,.8);ln([[x,44],[x,66]],ink,.8);ln([[x,84],[x,95]],ink,.8);
+    c.fillStyle=K.ink;c.beginPath();c.arc(x,15,.9,0,TAU);c.arc(x,95,.9,0,TAU);c.fill();c.beginPath();c.arc(x,55,1.1,0,TAU);c.fill();
+    for(const[hl,yc]of[[0,35],[1,75]]){const on=s.sw[2*k+hl];c.fillStyle=on?alpha(pc[k],.18):K.card;c.strokeStyle=on?pc[k]:K.mut;c.lineWidth=.6;c.beginPath();c.roundRect(x-8,yc-11,16,22,2);c.fill();c.stroke();
+      c.strokeStyle=on?pc[k]:K.ink;c.lineWidth=1.3;c.beginPath();c.moveTo(x,yc-9);c.lineTo(x,yc-5);c.moveTo(x,yc+5);c.lineTo(x,yc+9);c.moveTo(x,yc+5);on?c.lineTo(x,yc-5):c.lineTo(x-5,yc-4);c.stroke();
+      c.font=`600 3.6px ${FONT}`;c.fillStyle=pc[k];c.textAlign='left';c.fillText(NAMES[k]+(hl?'−':'+'),x+9.5,yc)}
+    ln([[x,55],[x+12,55],[x+12,92.5]],pc[k],.9);c.strokeStyle=pc[k];c.lineWidth=.9;c.beginPath();c.arc(x+12,95,2.5,-PI/2,PI/2,false);c.stroke();ln([[x+12,97.5],[x+12,112]],pc[k],.9);
+  }
+  // motor: star of three coils
+  const st=[97,150],T=LX.map(x=>[x+12,112]);
+  c.setLineDash([1.5,1.5]);c.strokeStyle=K.mut;c.lineWidth=.5;c.beginPath();c.roundRect(52,106,94,54,6);c.stroke();c.setLineDash([]);
+  c.font=`4px ${FONT}`;c.fillStyle=K.mut;c.textAlign='left';c.fillText('inside the motor',54,157);
+  for(let k=0;k<3;k++){const[x0,y0]=T[k],dx=st[0]-x0,dy=st[1]-y0,len=Math.hypot(dx,dy),ux=dx/len,uy=dy/len;
+    const a0=[x0+ux*6,y0+uy*6],a1=[x0+ux*(len-6),y0+uy*(len-6)];ln([[x0,y0],a0],pc[k],.9);ln([a1,st],pc[k],.9);
+    c.strokeStyle=pc[k];c.lineWidth=1.1;c.beginPath();const nb=4,seg=(len-12)/nb;for(let j=0;j<nb;j++){const cx=a0[0]+ux*seg*(j+.5),cy=a0[1]+uy*seg*(j+.5);c.moveTo(cx-ux*seg/2,cy-uy*seg/2);c.arc(cx,cy,seg/2,Math.atan2(-uy,-ux),Math.atan2(uy,ux),false)}c.stroke();
+    c.fillStyle=pc[k];c.font=`600 4px ${FONT}`;c.fillText('coil '+NAMES[k],x0+(k===2?2:-18),y0+9)}
+  c.fillStyle=K.ink;c.beginPath();c.arc(st[0],st[1],1.2,0,TAU);c.fill();c.font=`4px ${FONT}`;c.fillStyle=K.mut;c.textAlign='center';c.fillText('star point',st[0]+18,st[1]);
+  // current flow
+  if(short.length){for(const k of short){c.strokeStyle=K.bad;c.lineWidth=2.4;c.setLineDash([3,2]);c.lineDashOffset=dash;c.beginPath();c.moveTo(16,15);c.lineTo(LX[k],15);c.lineTo(LX[k],95);c.lineTo(16,95);c.stroke()}c.setLineDash([])}
+  else for(let k=0;k<3;k++){if(Math.abs(i[k])<.05)continue;const x=LX[k],tm=T[k];
+    let pts=[[16,15],[x,15],[x,55],[x+12,55],[x+12,112],st];if(i[k]<0)pts=[st,[x+12,112],[x+12,55],[x,55],[x,95],[16,95]];
+    c.strokeStyle=K.vec;c.lineWidth=.8+1.4*Math.abs(i[k]);c.setLineDash([2.5,2.5]);c.lineDashOffset=dash;c.beginPath();pts.forEach(([px,py],j)=>j?c.lineTo(px,py):c.moveTo(px,py));c.stroke();c.setLineDash([])}
+  if(!short.length&&i.some(v=>Math.abs(v)>.05)){c.strokeStyle=K.vec;c.lineWidth=1.4;c.setLineDash([2.5,2.5]);c.lineDashOffset=dash;c.beginPath();c.moveTo(16,95);c.lineTo(16,58);c.moveTo(16,48);c.lineTo(16,15);c.stroke();c.setLineDash([])}
+  // field view
+  c.save();c.translate(173,52);const r=22;
+  c.fillStyle=K.steel;c.beginPath();c.arc(0,0,r+4,0,TAU);c.arc(0,0,r+1,0,TAU,true);c.fill();
+  for(let k=0;k<3;k++){const[x,y]=P(r-1,PH[k]),[x2,y2]=P(r-1,PH[k]+PI);c.fillStyle=alpha(pc[k],.2+.75*Math.min(1,Math.abs(i[k])));c.beginPath();c.arc(x,y,2.6,0,TAU);c.arc(x2,y2,2.6,0,TAU);c.fill();
+    const[lx,ly]=P(r+8,PH[k]);c.font=`600 4px ${FONT}`;c.fillStyle=pc[k];c.textAlign='center';c.fillText(NAMES[k],lx,ly)}
+  rotor(c,12,s.th,false);
+  const[va,vb]=vec(i),m=Math.hypot(va,vb);if(m>.02&&!short.length){const ang=Math.atan2(vb,va);const[ex,ey]=P(17,ang);arrow(c,0,0,ex,ey,K.vec,1.4,3.4)}
+  c.restore();c.font=`4px ${FONT}`;c.fillStyle=K.mut;c.textAlign='center';c.fillText('field and rotor',173,86);
+}
+function read2(){const{short,i}=c2state(),s=S.c2;let t;
+  if(short.length)t=`<span class="warn">Short circuit!</span> Top and bottom switch of leg ${short.map(k=>NAMES[k]).join(', ')} are both on, so the battery is connected straight across the leg (called <i>shoot-through</i>). Real drivers add a short dead time between turning one off and the other on to prevent this.`;
+  else{const into=[0,1,2].filter(k=>i[k]>.05),out=[0,1,2].filter(k=>i[k]<-.05);
+    if(!into.length)t=s.sw.some(v=>v)?'No closed loop yet: current needs one top switch on and one bottom switch on, <b>in different legs</b>.':'All switches off: no current, no field.';
+    else t=`Current flows from <b>+</b> through ${into.map(k=>`<span class="${'abc'[k]}">${NAMES[k]} top</span> and coil ${NAMES[k]}`).join(' and ')} to the star point, then back through ${out.map(k=>`coil ${NAMES[k]} and <span class="${'abc'[k]}">${NAMES[k]} bottom</span>`).join(' and ')} to <b>−</b>. The rotor turns to line up with the <span class="v">field</span>.`+(s.auto?` Step ${s.step+1} of 6. Here a timer advances the steps (like a stepper motor); in a real BLDC the Hall sensors trigger each step.`:'')}
+  $('c2txt').innerHTML=t}
+
+/* ================= Chapter 3: PWM ================= */
+const VB=24,RC=2;
+function step3(dt){const p=S.c3,simDt=dt/p.slow,n=Math.max(1,Math.ceil(simDt/2e-7)),h=simDt/n,L=p.tau*RC;
+  for(let k=0;k<n;k++){const on=((p.t*p.f)%1)<p.D,V=on?VB:0;p.i+=(V-RC*p.i)/L*h;p.t+=h;
+    if(!p.hist.length||p.t-p.hist[p.hist.length-1][0]>=1e-6){p.hist.push([p.t,V,p.i]);while(p.hist[0][0]<p.t-1e-3)p.hist.shift()}}}
+function draw3(){
+  const{c,w,h,d}=fit($('pwmc'));c.setTransform(d,0,0,d,0,0);const p=S.c3,hs=p.hist,last=hs[hs.length-1]||[0,0,0],on=last[1]>0;
+  const sw=Math.min(190,w*.34),sc=Math.min(sw/62,(h-10)/100);c.save();c.translate(4,(h-100*sc)/2);c.scale(sc,sc);c.lineCap='round';
+  const ln=(pts,col,lw)=>{c.strokeStyle=col;c.lineWidth=lw;c.beginPath();pts.forEach(([x,y],j)=>j?c.lineTo(x,y):c.moveTo(x,y));c.stroke()};
+  ln([[8,10],[30,10]],K.mut,.8);ln([[8,90],[48,90]],K.mut,.8);ln([[8,10],[8,45]],K.mut,.8);ln([[8,55],[8,90]],K.mut,.8);
+  c.strokeStyle=K.ink;c.lineWidth=1.2;c.beginPath();c.moveTo(2,45);c.lineTo(14,45);c.moveTo(2,55);c.lineTo(14,55);c.stroke();c.lineWidth=2.2;c.beginPath();c.moveTo(5,50);c.lineTo(11,50);c.stroke();
+  c.font=`5px ${FONT}`;c.fillStyle=K.mut;c.textAlign='left';c.textBaseline='middle';c.fillText('24 V',11,31);
+  for(const[yc,st,lab]of[[29,on,'top'],[71,!on,'bottom']]){ln([[30,10],[30,20]],K.mut,.8);ln([[30,38],[30,62]],K.mut,.8);ln([[30,80],[30,90]],K.mut,.8);
+    c.strokeStyle=st?K.vec:K.ink;c.lineWidth=1.3;c.beginPath();c.moveTo(30,yc-9);c.lineTo(30,yc-5);c.moveTo(30,yc+5);c.lineTo(30,yc+9);c.moveTo(30,yc+5);st?c.lineTo(30,yc-5):c.lineTo(25,yc-4);c.stroke();
+    c.fillStyle=K.mut;c.font=`4.5px ${FONT}`;c.fillText(lab,33,yc)}
+  ln([[30,50],[48,50],[48,54]],K.mut,.8);c.strokeStyle=K.cu;c.lineWidth=1.2;c.beginPath();for(let j=0;j<4;j++){c.moveTo(48,54+j*5);c.arc(48,56.5+j*5,2.5,-PI/2,PI/2)}c.stroke();
+  c.strokeStyle=K.ink;c.lineWidth=.8;c.strokeRect(45.5,76,5,8);ln([[48,74],[48,76]],K.mut,.8);ln([[48,84],[48,90]],K.mut,.8);c.fillStyle=K.mut;c.fillText('L',52,64);c.fillText('R',52,80);
+  const sp=-(S.t*Math.max(4,p.i*3))%8;c.strokeStyle=K.vec;c.lineWidth=.8+p.i/8;c.setLineDash([2,2]);c.lineDashOffset=sp;c.beginPath();
+  if(on){c.moveTo(8,45);c.lineTo(8,10);c.lineTo(30,10);c.lineTo(30,50);c.lineTo(48,50);c.lineTo(48,90);c.lineTo(8,90);c.lineTo(8,55)}
+  else{c.moveTo(30,90);c.lineTo(30,50);c.lineTo(48,50);c.lineTo(48,90);c.lineTo(30,90)}
+  if(p.i>.05)c.stroke();c.setLineDash([]);c.restore();
+  // scope
+  const L=sw+46,R=w-12,top=28,mid=h*.36,bot=h-26;if(hs.length<2)return;const t1=last[0],t0=t1-1e-3,X=t=>L+(R-L)*(t-t0)/1e-3;
+  const imax=Math.max(12.5,...hs.map(r=>r[2]))*1.05,YV=v=>mid-v/VB*(mid-top),YI=v=>bot-v/imax*(bot-mid-30);
+  c.font=`12px ${FONT}`;c.textBaseline='middle';c.strokeStyle=K.line;c.lineWidth=1;
+  for(const v of[0,VB]){c.beginPath();c.moveTo(L,YV(v));c.lineTo(R,YV(v));c.stroke();c.fillStyle=K.mut;c.textAlign='right';c.fillText(v+' V',L-6,YV(v))}
+  for(const v of[0,6,12]){c.beginPath();c.moveTo(L,YI(v));c.lineTo(R,YI(v));c.stroke();c.fillStyle=K.mut;c.textAlign='right';c.fillText(v+' A',L-6,YI(v))}
+  c.strokeStyle=K.ink;c.lineWidth=1.5;c.beginPath();hs.forEach((r,j)=>{const x=X(r[0]),y=YV(r[1]);if(!j)c.moveTo(x,y);else{c.lineTo(x,YV(hs[j-1][1]));c.lineTo(x,y)}});c.stroke();
+  c.strokeStyle=K.vec;c.lineWidth=2.2;c.beginPath();hs.forEach((r,j)=>{const x=X(r[0]),y=YI(r[2]);j?c.lineTo(x,y):c.moveTo(x,y)});c.stroke();
+  const avg=hs.reduce((a,r)=>a+r[2],0)/hs.length;c.setLineDash([5,4]);c.lineWidth=1.2;c.beginPath();c.moveTo(L,YI(avg));c.lineTo(R,YI(avg));c.stroke();c.setLineDash([]);
+  c.textAlign='left';c.fillStyle=K.ink;c.fillText('voltage on the coil',L+4,12);c.fillStyle=K.vec;c.fillText('coil current',L+4,mid+20);
+  c.fillStyle=K.mut;c.textAlign='left';c.fillText('−1 ms',L,h-10);c.textAlign='right';c.fillText('now',R,h-10);
+}
+function read3(){const p=S.c3,hs=p.hist;if(!hs.length)return;const half=hs.filter(r=>r[0]>hs[hs.length-1][0]-.5e-3);
+  const avg=hs.reduce((a,r)=>a+r[2],0)/hs.length,mx=Math.max(...half.map(r=>r[2])),mn=Math.min(...half.map(r=>r[2]));
+  $('sV').textContent=(p.D*VB).toFixed(1)+' V';$('sI').textContent=avg.toFixed(1)+' A';$('sR').textContent=(mx-mn).toFixed(2)+' A';$('sS').textContent=(3*p.tau*1e3).toFixed(1)+' ms'}
+const sl3={duty:['D',v=>v+' %',v=>v/100],fr:['f',v=>v+' kHz',v=>v*1e3],tau:['tau',v=>(+v).toFixed(2)+' ms',v=>v*1e-3]};
+for(const id in sl3){const f=()=>{const[k,fm,cv]=sl3[id];S.c3[k]=cv(+$(id).value);$(id+'O').textContent=fm($(id).value)};$(id).addEventListener('input',f);f()}
+$('zero').onclick=()=>{S.c3.i=0;S.c3.hist=[]};
+
+/* ================= Chapter 4: spinning motor with back-EMF ================= */
+const KE=.0462,R4=.25,ILIM=20,J4=2.9e-4,B4=1e-4,EMAX=KE*314*1.1,THR=1;
+const SEQ4=[0,1,2,3,4,5].map(k=>{const psi=k*PI/3+PI/2;let hi=0,lo=0;PH.forEach((ph,j)=>{const c=Math.cos(psi-ph);if(c>.5)hi=j;if(c<-.5)lo=j});return[hi,lo]});
+const g4=(th,k)=>-Math.sin(th-PH[k]);
+const C4={th:0,w:0,D:.6,load:.2,i:0,T:0,ell:0,hi:1,lo:2,hist:[],t:0,lastH:0,eb:[new Float32Array(360).fill(NaN),new Float32Array(360).fill(NaN),new Float32Array(360).fill(NaN)],fl:new Int8Array(360).fill(-1)};
+function step4(dt){const s=C4,simDt=dt/60,n=Math.max(1,Math.ceil(simDt/2e-5)),h=simDt/n;
+  for(let q=0;q<n;q++){const k=((Math.round(s.th/(PI/3))%6)+6)%6,[hi,lo]=SEQ4[k];s.hi=hi;s.lo=lo;
+    const gl=g4(s.th,hi)-g4(s.th,lo);s.ell=KE*s.w*gl;s.i=Math.max(-ILIM,Math.min(ILIM,(s.D*24-s.ell)/(2*R4)));s.T=KE*gl*s.i;
+    s.w+=(s.T-s.load*Math.tanh(s.w/5)-B4*s.w)/J4*h;s.th=(s.th+s.w*h)%TAU;if(s.th<0)s.th+=TAU;s.t+=h;
+    const x=Math.floor(s.th/D)%360;for(let j=0;j<3;j++)s.eb[j][x]=KE*s.w*g4(s.th,j);s.fl[x]=3-hi-lo;
+    if(s.t-s.lastH>=5e-4){s.lastH=s.t;s.hist.push([s.t,s.w*60/TAU,s.i]);while(s.hist[0][0]<s.t-.3)s.hist.shift()}}}
+function draw4(){
+  const{c,w,d}=fit($('m4'));const sc=w/100;c.setTransform(d*sc,0,0,d*sc,d*w/2,d*w/2);c.lineCap='round';
+  const s=C4,pc=PC(),fl=3-s.hi-s.lo,cur=[0,0,0];cur[s.hi]=s.i/ILIM;cur[s.lo]=-s.i/ILIM;
+  c.fillStyle=K.steel;c.beginPath();c.arc(0,0,48,0,TAU);c.arc(0,0,42,0,TAU,true);c.fill();
+  for(let k=0;k<3;k++)for(const sg of[1,-1]){const a=PH[k]+(sg<0?PI:0);c.save();c.rotate(-a);
+    c.fillStyle=K.steel;c.fillRect(26,-5,17,10);c.fillRect(24,-11,3,22);
+    if(k===fl){c.setLineDash([1.4,1.2]);c.strokeStyle=pc[k];c.lineWidth=.7;c.strokeRect(30,-8,10,16);c.setLineDash([])}
+    else{c.fillStyle=alpha(pc[k],.15+.75*Math.min(1,Math.abs(cur[k])));c.fillRect(30,-8,10,16)}
+    c.restore();const[lx,ly]=P(46.3,a+.3);c.font=`600 4px ${FONT}`;c.textAlign='center';c.textBaseline='middle';c.fillStyle=pc[k];c.fillText('ABC'[k]+(sg>0?'+':'−'),lx,ly)}
+  {const[fx,fy]=P(33,PH[fl]+PI/2);c.font=`3.4px ${FONT}`;c.fillStyle=K.mut;c.fillText('floating',fx,fy)}
+  rotor(c,19,s.th,true);
+  const ia=(2/3)*(cur[0]-.5*cur[1]-.5*cur[2]),ib=(1/R3)*(cur[1]-cur[2]),m=Math.hypot(ia,ib);
+  if(m>.02){const ang=Math.atan2(ib,ia),[ex,ey]=P(8+20*Math.min(m,1.2),ang);arrow(c,0,0,ex,ey,K.vec,1.5,3.6)}
+}
+function plot4(){
+  const{c,w,h,d}=fit($('e4'));c.setTransform(d,0,0,d,0,0);const s=C4,pc=PC();
+  const L=40,R=w-14,X=a=>L+(R-L)*a/360,top=14,bot=h-26,Y=v=>top+(EMAX-v)/(2*EMAX)*(bot-top);
+  c.font=`12px ${FONT}`;c.textBaseline='middle';c.strokeStyle=K.line;c.lineWidth=1;
+  for(let a=0;a<=360;a+=60){c.beginPath();c.moveTo(X(a),top);c.lineTo(X(a),bot);c.stroke();c.fillStyle=K.mut;c.textAlign='center';c.fillText(a+'°',X(a),h-10)}
+  c.fillStyle=alpha(K.mut,.18);c.fillRect(L,Y(THR),R-L,Y(-THR)-Y(THR));
+  for(const v of[-10,0,10]){c.beginPath();c.moveTo(L,Y(v));c.lineTo(R,Y(v));c.stroke();c.fillStyle=K.mut;c.textAlign='right';c.fillText(v+' V',L-5,Y(v))}
+  for(let k=0;k<3;k++){const e=s.eb[k];
+    for(const thick of[false,true]){c.strokeStyle=thick?pc[k]:alpha(pc[k],.45);c.lineWidth=thick?3.2:1.2;c.beginPath();let pen=false;
+      for(let a=0;a<360;a++){const v=e[a];if(v!==v||(thick&&s.fl[a]!==k)){pen=false;continue}const x=X(a+.5),y=Y(v);pen?c.lineTo(x,y):c.moveTo(x,y);pen=true}c.stroke()}}
+  const amp=Math.abs(KE*s.w),ok=amp*.5>THR;
+  for(let k=0;k<6;k++){const a=k*60,f=s.fl[a===360?359:a],x=X(a===0?.5:a);if(f<0)continue;c.fillStyle=ok?pc[f]:K.card;c.strokeStyle=pc[f];c.lineWidth=1.5;c.beginPath();c.arc(x,Y(0),4.5,0,TAU);c.fill();c.stroke()}
+  c.textAlign='left';c.fillStyle=K.emf;c.fillText('back-EMF per phase',L+4,top+6);
+  const nar=w<620;c.textAlign=nar?'left':'right';c.fillStyle=ok?K.ink:K.mut;c.fillText(ok?'zero crossings readable → sensorless works':'too small to read → sensorless is blind',nar?L+4:R-2,nar?top+22:top+6);
+  const x=X(s.th/D);c.strokeStyle=K.ink;c.lineWidth=1.2;c.beginPath();c.moveTo(x,top);c.lineTo(x,bot);c.stroke();
+}
+function tplot4(){
+  const{c,w,h,d}=fit($('t4'));c.setTransform(d,0,0,d,0,0);const hs=C4.hist;if(hs.length<2)return;
+  const L=46,R=w-10,t1=hs[hs.length-1][0],X=t=>L+(R-L)*(t-(t1-.3))/.3,p1=[10,h*.5],p2=[h*.58,h-20];
+  const Y1=v=>p1[1]-v/3200*(p1[1]-p1[0]),Y2=v=>p2[1]-(v+5)/27*(p2[1]-p2[0]);
+  c.font=`12px ${FONT}`;c.textBaseline='middle';c.strokeStyle=K.line;c.lineWidth=1;
+  for(const v of[0,1500,3000]){c.beginPath();c.moveTo(L,Y1(v));c.lineTo(R,Y1(v));c.stroke();c.fillStyle=K.mut;c.textAlign='right';c.fillText(v,L-6,Y1(v))}
+  for(const v of[0,10,20]){c.beginPath();c.moveTo(L,Y2(v));c.lineTo(R,Y2(v));c.stroke();c.fillStyle=K.mut;c.textAlign='right';c.fillText(v+' A',L-6,Y2(v))}
+  const line=(ix,Y,col)=>{c.strokeStyle=col;c.lineWidth=2;c.beginPath();hs.forEach((r,j)=>{const x=X(r[0]),y=Y(r[ix]);j?c.lineTo(x,y):c.moveTo(x,y)});c.stroke()};
+  line(1,Y1,K.ink);line(2,Y2,K.vec);c.textAlign='left';c.fillStyle=K.ink;c.fillText('speed, rpm',L+6,p1[0]+6);c.fillStyle=K.vec;c.fillText('current',L+6,p2[0]);
+}
+function read4(){const s=C4,Va=s.D*24,e=s.ell,Ri=2*R4*s.i,rpm=s.w*60/TAU;
+  $('q1').textContent=Math.round(rpm)+' rpm';$('q2').textContent=e.toFixed(1)+' V';$('q3').textContent=s.i.toFixed(1)+' A';$('q4').textContent=s.T.toFixed(2)+' Nm';
+  $('lgV').textContent=Va.toFixed(1)+' V';$('lgE').textContent=e.toFixed(1)+' V';$('lgR').textContent=Ri.toFixed(1)+' V';
+  $('bE').style.width=Math.max(0,Math.min(e,Va))/24*100+'%';$('bR').style.width=Math.max(0,Ri)/24*100+'%';
+  let t;if(Math.abs(s.i)>=ILIM-.05&&s.i>0)t=`Current limit: ${Va.toFixed(1)} V minus only ${e.toFixed(1)} V back-EMF would push more than ${ILIM} A, so the drive caps it. Full torque, fast acceleration.`;
+  else if(s.i<-.3)t=`Braking: back-EMF (${e.toFixed(1)} V) is higher than the applied ${Va.toFixed(1)} V, so current flows backwards. The motor acts as a generator and slows down.`;
+  else if(Math.abs(rpm)<5&&Va<.5)t='No voltage applied, no current, no motion.';
+  else if((()=>{const h=s.hist,n=h.length;if(n<45)return false;return h[n-1][1]-h[n-41][1]>25})())t=`Accelerating: back-EMF takes ${e.toFixed(1)} V of the ${Va.toFixed(1)} V applied, and the remaining ${Ri.toFixed(1)} V pushes ${s.i.toFixed(1)} A. That's more torque than the load needs, so the speed keeps rising, and so does the back-EMF.`;
+  else t=`Back-EMF takes ${e.toFixed(1)} V of the ${Va.toFixed(1)} V applied. The remaining ${Ri.toFixed(1)} V pushes ${s.i.toFixed(1)} A through the windings: just enough torque to hold the load at this speed.`;
+  $('c4txt').textContent=t}
+const sl4={d4:['D',v=>v+' %',v=>v/100],l4:['load',v=>(+v).toFixed(2)+' Nm',v=>+v]};
+for(const id in sl4){const f=()=>{const[k,fm,cv]=sl4[id];C4[k]=cv(+$(id).value);$(id+'O').textContent=fm($(id).value)};$(id).addEventListener('input',f);f()}
+$('r4').onclick=()=>{C4.w=0;C4.hist=[];C4.eb.forEach(a=>a.fill(NaN));C4.fl.fill(-1);if(!S.play){S.play=true;pl()}};
+
+/* ================= shared clock ================= */
+const pl=()=>{for(const id of['play1','play3','play4'])$(id).textContent=S.play?'Pause':'Play'};
+for(const id of['play1','play3','play4'])$(id).onclick=()=>{S.play=!S.play;pl()};pl();
+for(let k=0;k<300;k++)step3(1/60);
+let last=performance.now(),fr=0;
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(kAge--<=0){readK();kAge=60}
+  if(S.play){S.t+=dt;step1(dt);step2(dt);step3(dt);step4(dt)}
+  draw1();plot1();draw2();draw3();draw4();plot4();tplot4();
+  if(fr++%6===0){read1();read2();read3();read4()}
+  requestAnimationFrame(loop)}
+readK();requestAnimationFrame(loop);
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

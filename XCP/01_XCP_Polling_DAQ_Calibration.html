@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XCP: polling, DAQ and calibration</title>
+<meta name="claude:search" content="Interactive explainer of XCP (Universal Measurement and Calibration Protocol) on CAN. An animated tool and ECU with a memory table decoded through an A2L file, a live bus timeline and a speed-loop plot show three things: polling with SHORT_UPLOAD (round trips, PC time-stamp jitter), DAQ lists (ODT packing, ECU events, timestamps, bus load and overruns) and calibration (DOWNLOAD to a RAM working page, storing to flash, losing changes at power cycle), plus an annotated A2L entry that decodes live RAM bytes into physical values.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111418);--ink:light-dark(#16191d,#e8ebef);--mut:light-dark(#5b6470,#9aa3ae);--line:light-dark(#e3e6ea,#2a2f36);--card:light-dark(#f5f6f8,#1a1e24);--head:#1d2126;--A:light-dark(#d62839,#ff5d6c);--B:light-dark(#1f6fd1,#5ea4ff);--vec:light-dark(#7b3fe4,#b08cff);--tq:light-dark(#0b7d64,#3dd0a5);--org:light-dark(#d9711c,#ff9a4c);--steel:light-dark(#bcc2ca,#3c434d)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0 0 .4em;font-weight:600}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:19px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}section{padding:44px 0;border-top:1px solid var(--line)}
+.b{color:var(--B);font-weight:600}.t{color:var(--tq);font-weight:600}.o{color:var(--org);font-weight:600}.v{color:var(--vec);font-weight:600}.r{color:var(--A);font-weight:600}
+.m{color:var(--mut)}canvas{display:block;width:100%}code,.mono{font-family:"IBM Plex Mono",monospace;font-size:.92em}
+header{background:var(--head);color:#eef1f4;padding:30px 0 26px}
+header h1{font-size:clamp(32px,4.6vw,50px);margin-bottom:.25em}
+header p{margin:0;max-width:70ch;color:#b9c0c8}
+.toc{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px;margin-top:14px}.toc a{color:#eef1f4}
+.series{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:14px;color:#9aa3ae;margin:0 0 14px}.series a{color:#cdb8ff}.series a[aria-current]{color:#fff;font-weight:600;text-decoration:none}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;padding:22px 0 8px;align-items:start}
+.panel{background:var(--card);border-radius:14px;padding:12px}
+#link{height:560px}#plot{height:470px}
+.cap{font-size:14px;color:var(--mut);margin:8px 4px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--vec);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}.seg button{border:0}
+.ctl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:16px 0 6px}
+.grp{background:var(--card);border-radius:14px;padding:14px 18px 12px}.grp h3{font-size:17px;margin:0 0 4px}
+.ctl label{display:block;font-size:14px;color:var(--mut);margin-top:6px}[hidden]{display:none!important}
+.ctl label b{color:var(--ink);font-weight:600}.ctl output{float:right;font-family:"IBM Plex Mono",monospace;color:var(--ink);font-size:14px}
+.ctl .lbl{font-size:14px;color:var(--ink);font-weight:600;margin:10px 0 4px}
+input[type=range]{width:100%;height:44px;accent-color:var(--vec);margin:0}input:disabled{opacity:.35}
+#pdesc{min-height:3em;margin:10px 0 0;max-width:80ch}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.card{background:var(--card);border-radius:14px;padding:18px}
+.card .k{font-size:14px;color:var(--mut)}.card .n{font-size:38px;font-weight:600;line-height:1.1;margin:6px 0;font-variant-numeric:tabular-nums}
+.card p{margin:0;font-size:15px}
+.how{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:28px;align-items:start}
+ol{padding-left:1.3em;margin:0}ol li{margin-bottom:.7em}
+.f{background:light-dark(#f1ecfd,#241d36);border-radius:12px;padding:16px 18px;font-size:15px}
+.f code{font-size:16px;display:block;margin:4px 0;color:var(--ink)}
+.cheat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.cheat .card h3{margin-bottom:.3em}.cheat .card p{margin:0 0 .5em}.cheat .mem{font-weight:600}
+.cmds{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mut);margin-top:18px}.cmds code{color:var(--ink)}
+@media(max-width:960px){.cards,.cheat{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:860px){.hero,.how{grid-template-columns:minmax(0,1fr)}#plot{height:380px}}
+@media(max-width:620px){.ctl{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.cards,.cheat{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<nav class="series" aria-label="Series"><a href="../index.html">All topics</a> <span>·</span> <a href="#poll" data-m="poll">1 · A2L and polling</a> <span>→</span> <a href="#daq" data-m="daq">2 · DAQ</a> <span>→</span> <a href="#cal" data-m="cal">3 · Calibration</a></nav>
+<h1>XCP: read and tune an ECU while it runs</h1>
+<p>Pick a mode. The tool reads <span style="color:#fff">n_act</span> from the ECU's RAM over CAN; the right plot shows what really happened inside the ECU against what the tool records.</p>
+<nav class="toc"><a href="#now">What it does</a><a href="#a2l">A2L</a><a href="#how">How it works</a><a href="#cheat">Cheat sheet</a></nav>
+</div></header>
+
+<main class="wrap">
+<div class="row" style="padding-top:22px">
+  <div class="seg" role="group" aria-label="Mode">
+    <button data-mode="poll">1 · Polling</button>
+    <button data-mode="daq">2 · DAQ</button>
+    <button data-mode="cal">3 · Calibration</button>
+  </div>
+  <button id="play">Pause</button>
+</div>
+<div class="hero">
+  <div class="panel">
+    <canvas id="link" aria-label="Tool, CAN bus and ECU memory with a timeline of bus frames"></canvas>
+    <p class="cap"><span class="b">Blue</span> = tool request, <span class="t">teal</span> = ECU response, <span class="o">orange</span> = DAQ frame, <span class="v">violet</span> = calibration write. The ECU table is RAM, decoded with the <a href="#a2l" style="color:var(--vec)">A2L</a>.</p>
+  </div>
+  <div class="panel">
+    <canvas id="plot" aria-label="Speed inside the ECU versus the samples the tool records"></canvas>
+    <p class="cap">Last 400 ms. Grey = n_act inside the ECU, dashed = target. Bottom lane: when each sample was <b>taken</b> in the ECU vs the <b>time stamp</b> the tool gives it.</p>
+  </div>
+</div>
+<div class="row"><span class="m">Presets:</span><span class="row" id="presets"></span></div>
+<p id="pdesc" class="m"></p>
+<div class="ctl">
+  <div class="grp">
+    <h3>Link</h3>
+    <div class="lbl">Bus</div>
+    <div class="seg" role="group" aria-label="Bus"><button data-bus="c500">CAN 500k</button><button data-bus="c1m">CAN 1M</button><button data-bus="fd">CAN FD 500k/5M</button></div>
+    <label for="nS"><b>Signals measured</b><output id="nSO"></output><input id="nS" type="range" min="1" max="8" step="1" value="4"></label>
+    <label for="sl"><b>Slow motion</b><output id="slO"></output><input id="sl" type="range" min="5" max="200" step="5" value="20"></label>
+  </div>
+  <div class="grp">
+    <h3 id="gT"></h3>
+    <div data-show="poll"><label for="jit"><b>PC turnaround and time-stamp jitter</b><output id="jitO"></output><input id="jit" type="range" min="0" max="20" step="0.5" value="5"></label></div>
+    <div data-show="daq"><div class="lbl">ECU event the DAQ list is tied to</div>
+      <div class="seg" role="group" aria-label="Event"><button data-ev="0.1">100 µs (current loop)</button><button data-ev="1">1 ms task</button><button data-ev="10">10 ms task</button></div></div>
+    <div data-show="cal">
+      <label for="kp"><b>Kp_spd (tool)</b><output id="kpO"></output><input id="kp" type="range" min="0.0005" max="0.01" step="0.0005" value="0.003"></label>
+      <label for="ki"><b>Ki_spd (tool)</b><output id="kiO"></output><input id="ki" type="range" min="0" max="2" step="0.05" value="0.1"></label>
+      <div class="row" style="margin-top:8px"><button id="store">Store RAM → flash</button><button id="pwr">Power cycle ECU</button></div>
+    </div>
+    <p class="m" id="gN" style="font-size:14px;margin:8px 0 0"></p>
+  </div>
+</div>
+</main>
+
+<section id="now"><div class="wrap">
+<h2>What the current setting does</h2>
+<div class="cards">
+  <div class="card"><div class="k" id="k1"></div><div class="n" id="n1">–</div><p id="p1"></p></div>
+  <div class="card"><div class="k" id="k2"></div><div class="n" id="n2">–</div><p id="p2"></p></div>
+  <div class="card"><div class="k" id="k3"></div><div class="n" id="n3">–</div><p id="p3"></p></div>
+  <div class="card"><div class="k" id="k4"></div><div class="n" id="n4">–</div><p id="p4"></p></div>
+</div>
+</div></section>
+
+<style>
+.a2g{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:24px;margin-top:16px;align-items:start}
+#aTxt{margin:0;padding:18px;font:500 14px/1.6 "IBM Plex Mono",monospace;overflow-x:auto;white-space:pre}
+#aTxt .kw{color:var(--mut)}#aTxt .nm{font-weight:700}
+.chain{display:grid;gap:6px}.chain .lb{font-size:14px;color:var(--mut)}
+.bytes{display:flex;flex-wrap:wrap;gap:6px}.byte{border:2px solid var(--org);border-radius:8px;padding:6px 10px;text-align:center;font:500 18px "IBM Plex Mono",monospace}.byte small{display:block;font-size:11px;color:var(--mut)}
+.big{font:600 28px/1.2 "IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
+.arrow{font-size:14px;color:var(--mut);padding-left:6px}
+.lim{position:relative;height:10px;border-radius:5px;background:var(--line);margin:8px 0 2px}.lim i{position:absolute;top:-4px;width:4px;height:18px;border-radius:2px;background:var(--tq)}
+.lims{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+@media(max-width:860px){.a2g{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="a2l"><div class="wrap">
+<h2>The A2L behind the table</h2>
+<p class="m" style="margin:0 0 12px;max-width:70ch">Pick an entry. Left: the text the tool reads. Right: the same entry turning live RAM bytes into a value. Colours match: <span class="o">address</span>, <span class="b">data type</span>, <span class="v">conversion</span>, <span class="t">limits</span>.</p>
+<div class="row" id="aPick"></div>
+<div class="a2g">
+  <pre id="aTxt" class="panel"></pre>
+  <div class="chain" id="aDec"></div>
+</div>
+<p class="m" style="font-size:13px;margin:12px 0 0">Shortened, made-up A2L (ASAP2 syntax). A real file also holds IF_DATA XCP (CAN IDs, DAQ events), RECORD_LAYOUTs and many more entries. Older files write the scaling as RAT_FUNC coefficients, which are the inverse (physical → raw).</p>
+</div></section>
+
+<section id="how"><div class="wrap how">
+<div><h2 id="hT"></h2><ol id="hL"></ol></div>
+<div class="f" id="hF"></div>
+</div></section>
+
+<section id="cheat"><div class="wrap">
+<h2>Cheat sheet</h2>
+<div class="cheat">
+  <div class="card"><h3>A2L</h3><p>The dictionary for one software build. Per name: address, data type, scaling <code>phys = raw · factor + offset</code>, limits. New hex, new A2L.</p><p class="mem">Without the A2L it's just bytes.</p></div>
+  <div class="card"><h3 class="t">Polling</h3><p>Tool asks for one address, ECU answers. One round trip per value, stamped with the PC clock. Fine for slow things: temperatures, states, counters.</p><p class="mem">Ask, wait, ask again.</p></div>
+  <div class="card"><h3 class="o">DAQ</h3><p>Configure once; the ECU then sends on every event by itself, with its own timestamp. All signals of one event are from the same instant. Watch the bus load.</p><p class="mem">Subscribe, don't ask.</p></div>
+  <div class="card"><h3 class="v">Calibration</h3><p>Write parameters into the RAM working page; the next loop cycle uses them. Store to flash, or the change is gone at the next power-up.</p><p class="mem">RAM to try, flash to keep.</p></div>
+</div>
+<div class="cmds"><span>Commands in a trace:</span><span><code>0xFF</code> CONNECT</span><span><code>0xF4</code> SHORT_UPLOAD</span><span><code>0xF6</code> SET_MTA</span><span><code>0xF5</code> UPLOAD</span><span><code>0xF0</code> DOWNLOAD</span><span><code>0xD5/D4/D3</code> ALLOC_DAQ/ODT/ODT_ENTRY</span><span><code>0xE1</code> WRITE_DAQ</span><span><code>0xDE/DD</code> START_STOP</span><span><code>0xE4</code> COPY_CAL_PAGE</span><span>Response PID <code>0xFF</code> ok, <code>0xFE</code> error</span></div>
+</div></section>
+
+<p class="wrap" style="margin-top:0"><a href="../UDS_Diagnostics/01_ISO_TP_and_Services.html" style="color:var(--vec)">Next series: UDS diagnostics, 1 · ISO-TP and services →</a> &nbsp; <a href="../CAN_Bus/03_Signals_to_Messages.html" style="color:var(--vec)">Back: CAN 3 · signals to messages</a> &nbsp; <a href="../index.html" style="color:var(--vec)">All topics</a></p>
+<footer class="wrap" style="padding:18px 20px 40px;font-size:13px;color:var(--mut)">Illustrative model: a simple speed loop, idealised CAN frame times (8-byte frames, ~10 % stuffing), random ECU and PC latencies, 2-byte ECU timestamp in 10 µs ticks. Addresses and scalings are made up, not from a real ECU or A2L.</footer>
+
+<span id="k-ink" style="color:var(--ink);display:none"></span><span id="k-mut" style="color:var(--mut);display:none"></span><span id="k-line" style="color:var(--line);display:none"></span><span id="k-A" style="color:var(--A);display:none"></span><span id="k-B" style="color:var(--B);display:none"></span><span id="k-tq" style="color:var(--tq);display:none"></span><span id="k-org" style="color:var(--org);display:none"></span><span id="k-vec" style="color:var(--vec);display:none"></span><span id="k-steel" style="color:var(--steel);display:none"></span><span id="k-bg" style="color:var(--bg);display:none"></span><span id="k-card" style="color:var(--card);display:none"></span>
+
+<script>
+{
+const $=id=>document.getElementById(id),Q$=s=>document.querySelectorAll(s);
+const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+const H=5e-5,WIN=0.4,STRIP=0.05,QCAP=12,FLASH_T=0.04,A=20000,TM=0.2,TI=1e-3,TF=3e-3,IQMAX=3;
+const BUS={c500:{br:5e5,pay:8,name:'CAN 500 kbit/s'},c1m:{br:1e6,pay:8,name:'CAN 1 Mbit/s'},fd:{br:5e5,dbr:5e6,pay:64,fd:true,name:'CAN FD 500k / 5M'}};
+const FDL=[8,12,16,20,24,32,48,64];
+const SIG=[
+ {name:'n_act',addr:0x20000100,size:2,type:'SWORD',f:0.25,o:0,u:'rpm',d:1,get:()=>S.n},
+ {name:'i_q',addr:0x20000104,size:2,type:'SWORD',f:0.001,o:0,u:'A',d:3,get:()=>S.iq},
+ {name:'n_ref',addr:0x20000106,size:2,type:'SWORD',f:0.25,o:0,u:'rpm',d:0,get:()=>S.nref},
+ {name:'u_dc',addr:0x20000108,size:2,type:'UWORD',f:0.01,o:0,u:'V',d:2,get:()=>12+0.15*Math.sin(S.t*90)+0.1*S.iq},
+ {name:'t_fet',addr:0x2000010A,size:1,type:'UBYTE',f:1,o:-40,u:'°C',d:0,get:()=>46+2*Math.sin(S.t*2)},
+ {name:'duty',addr:0x2000010C,size:2,type:'UWORD',f:0.01,o:0,u:'%',d:1,get:()=>clamp(8+S.n/40+6*S.iq,0,100)},
+ {name:'i_d',addr:0x2000010E,size:2,type:'SWORD',f:0.001,o:0,u:'A',d:3,get:()=>0.02*Math.sin(S.t*700)},
+ {name:'angle',addr:0x20000110,size:2,type:'UWORD',f:360/65536,o:0,u:'°',d:1,get:()=>S.ang}];
+const PAR={kp:{name:'Kp_spd',addr:0x20000200},ki:{name:'Ki_spd',addr:0x20000204}};
+const RANGE={SWORD:[-32768,32767],UWORD:[0,65535],UBYTE:[0,255]};
+const hx=(v,n)=>'0x'+((v<0?v+2**(4*n):v)>>>0).toString(16).toUpperCase().padStart(n,'0');
+const rawOf=i=>{const s=SIG[i],r=RANGE[s.type];return clamp(Math.round((s.get()-s.o)/s.f),r[0],r[1])};
+const phys=(i,raw)=>raw*SIG[i].f+SIG[i].o;
+const fmtP=v=>v>=0.05||v===0?v.toFixed(2):v.toFixed(4);
+
+const S={mode:'poll',play:!matchMedia('(prefers-reduced-motion: reduce)').matches,t:0,now:0,slow:20,gen:0,
+ n:1000,nf:1000,iq:0.25,integ:0.25,nref:1000,ang:0,off:false,
+ ram:{kp:.003,ki:.1},flash:{kp:.003,ki:.1},tool:{kp:.003,ki:.1},
+ N:4,J:5,ev:1,bus:'c500',busFree:0,frames:[],hist:[],samples:[],marks:[],over:[],overN:0,pend:0,
+ hit:new Array(8).fill(-1e9),phit:-1e9,lastRaw0:4000,toolV:1000,layout:null,daqOn:false,cfg:false,
+ wBusy:false,storing:false,storeT0:0,os:null,step:null,lastH:0,rt:0};
+let Q=[];
+function at(t,fn){const g=S.gen,e={t,fn:()=>{if(g===S.gen)fn()}};let k=Q.length;while(k>0&&Q[k-1].t>t)k--;Q.splice(k,0,e)}
+function tFrame(n){const b=BUS[S.bus];if(!b.fd)return (47+64)*1.1/b.br;const L=FDL.find(x=>x>=n)||64;return 29/b.br+(8*L+(L>16?49:45))/b.dbr}
+function send(tR,kind,label,bytes,done){const t0=Math.max(tR,S.busFree),t1=t0+tFrame(bytes);S.busFree=t1;const f={t0,t1,kind,label};S.frames.push(f);if(done)at(t1,done);return f}
+/* tool request -> ECU handles it after a latency -> ECU response */
+function rr(tR,label,resLabel,ecuFn,cb,kind='req',lat){
+ send(tR,kind,label,8,()=>{const l=lat??(1e-4+Math.random()*9e-4);at(S.now+l,()=>{const r=ecuFn?ecuFn():undefined;
+  send(S.now,'res',typeof resLabel==='function'?resLabel(r):resLabel,8,()=>cb&&cb(r))})})}
+const pcDelay=()=>Math.random()*S.J*0.5e-3;
+
+/* ---- 1 polling ---- */
+let pi=0;
+function pollNext(tR){const i=pi%S.N;pi=i+1;const sg=SIG[i];let tS;
+ rr(tR,`SHORT_UPLOAD 0xF4 · ${sg.name} @${hx(sg.addr,8)}`,r=>`0xFF ${hx(r,sg.size*2)} · ${sg.name}`,
+  ()=>{tS=S.now;S.hit[i]=S.rt;return rawOf(i)},
+  r=>{const tT=S.now+pcDelay();if(i===0){S.samples.push({tt:tS,ts:tT,v:phys(0,r)});S.lastRaw0=r;S.toolV=phys(0,r)}pollNext(tT+pcDelay())})}
+
+/* ---- 2 DAQ ---- */
+function odts(){const pay=BUS[S.bus].pay-1,out=[];let cur=[{ts:1,size:2}],used=2;
+ for(let i=0;i<S.N;i++){const s=SIG[i].size;if(used+s>pay){out.push(cur);cur=[];used=0}cur.push({i,size:s});used+=s}out.push(cur);return out}
+const evName=()=>S.ev<1?'100 µs':S.ev+' ms';
+function daqConfig(){S.daqOn=false;S.cfg=true;S.layout=odts();const L=S.layout;
+ const c=['CONNECT 0xFF','FREE_DAQ 0xD6','ALLOC_DAQ 0xD5 · 1 list',`ALLOC_ODT 0xD4 · ${L.length} ODT`];
+ L.forEach((o,k)=>c.push(`ALLOC_ODT_ENTRY 0xD3 · ODT ${k}: ${o.filter(e=>!e.ts).length}`));
+ L.forEach((o,k)=>{c.push(`SET_DAQ_PTR 0xE2 · ODT ${k}`);o.forEach(e=>{if(!e.ts)c.push(`WRITE_DAQ 0xE1 · ${SIG[e.i].name}`)})});
+ c.push(`SET_DAQ_LIST_MODE 0xE0 · event ${evName()}, timestamp`,'START_STOP_DAQ_LIST 0xDE · select','START_STOP_SYNCH 0xDD · start');
+ let k=0;const next=t=>{if(k>=c.length){S.daqOn=true;S.cfg=false;const T=S.ev*1e-3;at(Math.ceil(S.now/T+1e-9)*T,daqEvent);if(S.mode==='cal')requestWrite();return}
+  rr(t,c[k++],'0xFF · ok',null,()=>next(S.now+2e-4+Math.random()*6e-4),'req',1e-4)};
+ next(S.now)}
+function daqEvent(){const tE=S.now,T=S.ev*1e-3,L=S.layout;at(tE+T,daqEvent);
+ if(S.pend+L.length>QCAP){S.over.push(tE);S.overN++;return}
+ const raws=[];for(let i=0;i<S.N;i++){raws[i]=rawOf(i);S.hit[i]=S.rt}
+ const ts=Math.round(tE/1e-5)&0xFFFF;
+ L.forEach((o,k)=>{const bytes=1+o.reduce((a,e)=>a+e.size,0);S.pend++;
+  const f=send(tE+5e-6,'daq',`DAQ PID ${k}${k===0?' · ts '+hx(ts,4):''} · ${o.filter(e=>!e.ts).map(e=>SIG[e.i].name).join(', ')}`,bytes,
+   k===L.length-1?()=>{S.samples.push({tt:tE,ts:tE,v:phys(0,raws[0])});S.lastRaw0=raws[0];S.toolV=phys(0,raws[0])}:null);
+  at(f.t0,()=>S.pend--)})}
+
+/* ---- 3 calibration ---- */
+function requestWrite(){if(S.wBusy||S.off||!S.daqOn&&S.cfg)return;const k=['kp','ki'].find(k=>S.tool[k]!==S.ram[k]);if(!k)return;
+ S.wBusy=true;const P=PAR[k],val=S.tool[k];
+ rr(S.now,`SET_MTA 0xF6 · ${P.name} @${hx(P.addr,8)}`,'0xFF · ok',null,()=>
+  rr(S.now+1e-4,`DOWNLOAD 0xF0 · 4 B · ${P.name} = ${fmtP(val)}`,'0xFF · ok',()=>{S.ram[k]=val;S.phit=S.rt;S.marks.push({t:S.now,txt:`${P.name} → ${fmtP(val)}`})},
+   ()=>{S.wBusy=false;requestWrite()},'cal'),'cal')}
+function store(){if(S.off||S.storing)return;S.now=S.t;S.storing=true;
+ rr(S.now,'COPY_CAL_PAGE 0xE4 · RAM → flash','0xFF · stored',()=>{S.flash={...S.ram};S.storing=false;S.marks.push({t:S.now,txt:'stored to flash'})},null,'cal',FLASH_T);
+ S.storeT0=S.t+tFrame(8)}
+function powerCycle(){const lost=['kp','ki'].filter(k=>S.ram[k]!==S.flash[k]);
+ S.gen++;Q=[];S.pend=0;S.wBusy=false;S.storing=false;S.daqOn=false;S.cfg=false;S.off=true;S.busFree=Math.max(S.busFree,S.t);
+ S.ram={...S.flash};S.integ=0;S.iq=0;S.marks.push({t:S.t,txt:'power cycle'});
+ $('pdesc').textContent=lost.length?`Power cycle: RAM is reloaded from flash. Your unsaved ${lost.map(k=>PAR[k].name).join(' and ')} change is gone; the tool reads the flash values back.`:'Power cycle: RAM is reloaded from flash. Everything was stored, so the values come back unchanged.';
+ at(S.t+0.06,()=>{S.off=false;
+  rr(S.now,'CONNECT 0xFF','0xFF · ok',null,()=>
+   rr(S.now+3e-4,`SET_MTA 0xF6 · Kp_spd @${hx(PAR.kp.addr,8)}`,'0xFF · ok',null,()=>
+    rr(S.now+3e-4,'UPLOAD 0xF5 · 8 B',()=>`0xFF · ${fmtP(S.ram.kp)}, ${fmtP(S.ram.ki)}`,()=>0,()=>{
+     S.tool={...S.ram};$('kp').value=S.tool.kp;$('ki').value=S.tool.ki;sync('kp');sync('ki');daqConfig()})))})}
+
+/* ---- plant: speed PI on a first-order motor, gains read from RAM ---- */
+function plant(h){const nr=(Math.floor(S.t/0.15)%2)?2000:1000;
+ if(nr!==S.nref){if(S.step)S.os=S.step.pk/Math.abs(S.step.to-S.step.from);S.step={from:S.nref,to:nr,pk:0};S.nref=nr}
+ if(S.step)S.step.pk=Math.max(S.step.pk,(S.step.to>S.step.from?S.n-S.step.to:S.step.to-S.n));
+ if(S.off){S.iq+=h/TI*(0-S.iq)}else{S.nf+=h/TF*(S.n-S.nf);const e=S.nref-S.nf;S.integ=clamp(S.integ+S.ram.ki*e*h,-IQMAX,IQMAX);
+  S.iq+=h/TI*(clamp(S.ram.kp*e+S.integ,-IQMAX,IQMAX)-S.iq)}
+ S.n+=h*(A*S.iq-S.n/TM);S.ang=(S.ang+S.n/60*360*h)%360}
+function advance(dt){const n=Math.ceil(dt/H-1e-9);for(let k=0;k<n;k++){S.t+=H;plant(H);
+  while(Q.length&&Q[0].t<=S.t){const e=Q.shift();S.now=e.t;e.fn()}
+  if(S.t-S.lastH>=5e-4){S.hist.push({t:S.t,n:S.n,r:S.nref});S.lastH=S.t}}
+ S.now=S.t;const lo=S.t-WIN-0.05;
+ while(S.hist.length&&S.hist[0].t<lo)S.hist.shift();while(S.samples.length&&S.samples[0].ts<lo)S.samples.shift();
+ while(S.marks.length&&S.marks[0].t<lo)S.marks.shift();while(S.over.length&&S.over[0]<lo)S.over.shift();
+ S.frames=S.frames.filter(f=>f.t1>S.t-Math.max(STRIP,0.06))}
+function busLoad(){const lo=S.t-STRIP;let s=0;for(const f of S.frames)s+=Math.max(0,Math.min(f.t1,S.t)-Math.max(f.t0,lo));return s/STRIP}
+
+/* ---- modes ---- */
+function startMode(){S.gen++;Q=[];S.pend=0;S.wBusy=false;S.storing=false;S.off=false;S.daqOn=false;S.cfg=false;S.layout=null;S.busFree=Math.max(S.busFree,S.t);S.now=S.t;S.samples=[];S.overN=0;S.over=[];
+ if(S.mode==='poll'){pi=0;pollNext(S.t)}else daqConfig()}
+const MODE={
+ poll:{g:'Polling: tool asks, ECU answers',note:'Each request carries one address from the A2L. The ECU answers from a background task, the PC adds its own delay and stamps the value when it arrives.',
+  pre:[['One signal, quiet PC',{N:1,J:1,bus:'c500'},'Only n_act, almost no PC delay: about 1–2 kHz. The tool view follows the real speed closely.'],
+   ['Eight signals',{N:8,J:5,bus:'c500'},'Eight values share the round trips, so each one is read eight times less often. The steps become a staircase and the signals come from different instants.'],
+   ['Busy Windows PC',{N:4,J:20,bus:'c500'},'Up to 20 ms of PC delay: few samples, and each time stamp lands well after the real sample. The lines in the bottom lane get long.']],
+  how:'How polling works',steps:['<b>Look up.</b> The tool finds <code>n_act</code> in the A2L: address <code>0x20000100</code>, type SWORD, scaling ×0.25 rpm.','<b>Ask.</b> It sends <span class="b">SHORT_UPLOAD (0xF4)</span> with that address. The ECU copies the bytes into a <span class="t">response</span> when its background task gets to it.','<b>Convert and stamp.</b> The tool turns raw into physical, stamps it with the <i>PC</i> clock, then asks for the next signal.'],
+  fx:'<code>phys = raw · factor + offset</code><code>f<sub>signal</sub> ≈ 1 / (N · t<sub>round trip</sub>)</code>Round trip = request frame + ECU latency + response frame + PC turnaround. The PC part is usually the biggest.'},
+ daq:{g:'DAQ: ECU sends on its own event',note:'Set up once with a handful of commands, then no more requests. The ECU copies all entries when the event (task) runs and sends one frame per ODT.',
+  pre:[['1 ms task, 4 signals',{N:4,ev:1,bus:'c500'},'Four signals plus a 2-byte timestamp fit in two classic CAN frames. 1000 samples per second each, all from the same instant, bus about 50 % busy.'],
+   ['Current loop, 100 µs',{N:4,ev:0.1,bus:'c500'},'Two frames every 100 µs would need 0.5 ms of bus time per 0.1 ms. The ECU queue overflows and whole events are dropped (red marks): an overrun.'],
+   ['100 µs on CAN FD',{N:4,ev:0.1,bus:'fd'},'With a 5 Mbit/s data phase everything fits in one short FD frame. It just about keeps up.'],
+   ['8 signals, 10 ms',{N:8,ev:10,bus:'c500'},'Three ODTs every 10 ms is a light load. Good for slow signals; too coarse to see the 20 ms speed step in detail.']],
+  how:'How DAQ works',steps:['<b>Configure once.</b> The tool writes a DAQ list: which addresses (ODT entries), packed into ODTs, tied to an ECU event such as the 1 ms task.','<b>Event.</b> Each time that task runs, the ECU copies every entry at once and sends one <span class="o">frame per ODT</span>; the first carries the timestamp.','<b>Unpack.</b> The tool sorts frames by PID, decodes with the A2L and uses the <i>ECU</i> timestamp. No requests, no PC jitter.'],
+  fx:'<code>ODTs = ⌈(timestamp + Σ bytes) / payload⌉</code><code>bus load = ODTs · f<sub>event</sub> · t<sub>frame</sub></code>Payload = 7 bytes on CAN, 63 on CAN FD (1 byte goes to the PID). Above 100 % the ECU queue fills and events are lost.'},
+ cal:{g:'Calibration: write RAM, then keep it',note:'The sliders are the tool. A change is sent as SET_MTA + DOWNLOAD into RAM; the speed loop uses it in its next cycle. DAQ keeps measuring n_act and i_q at 1 ms.',
+  pre:[['Default gains',{kp:.003,ki:.1},'Moderate overshoot. Watch the violet line where the new value lands in RAM.'],
+   ['Stiffer',{kp:.008,ki:.3},'Higher Kp: faster rise, less overshoot. If you like it, press Store, otherwise a power cycle throws it away.'],
+   ['Too much Ki',{kp:.002,ki:1.5},'The integral overshoots and rings. Typical first try when tuning live: you see it at once in the measurement.']],
+  how:'How calibration works',steps:['<b>Working page.</b> Parameters (CHARACTERISTIC in the A2L) live in flash. At start-up the ECU copies them into a RAM working page, and the code reads them from RAM.','<b>Write.</b> The tool sends <span class="v">SET_MTA</span> (address) and <span class="v">DOWNLOAD</span> (4 bytes). The next loop cycle uses the new value.','<b>Keep.</b> RAM is lost at power-off. Storing copies the RAM page to flash (COPY_CAL_PAGE, or the tool writes a parameter hex; how depends on the ECU).'],
+  fx:'<code>tool → RAM (working page)</code><code>RAM → flash (reference page) on Store</code><code>power-up: flash → RAM</code>Classic CAN has 8 bytes, so an address and a value do not fit in one command: SET_MTA first, then DOWNLOAD.'}};
+
+function setMode(m){S.mode=m;const M=MODE[m];
+ Q$('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));
+ Q$('.series [data-m]').forEach(a=>a.dataset.m===m?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+ Q$('[data-show]').forEach(d=>d.hidden=d.dataset.show!==m);
+ $('gT').textContent=M.g;$('gN').textContent=M.note;
+ $('hT').textContent=M.how;$('hL').innerHTML=M.steps.map(s=>`<li>${s}</li>`).join('');$('hF').innerHTML=M.fx;
+ $('presets').innerHTML=M.pre.map((p,i)=>`<button data-p="${i}" aria-pressed="false">${p[0]}</button>`).join('');
+ if(m==='cal'){S.N=2;S.ev=1;S.bus='c500';$('nS').value=2;sync('nS')}$('nS').disabled=m==='cal';Q$('[data-bus]').forEach(b=>b.disabled=m==='cal');
+ markSeg();startMode();applyPreset(0)}
+function applyPreset(i){const[,v,txt]=MODE[S.mode].pre[i];
+ if(v.N!=null){$('nS').value=v.N;sync('nS')}if(v.J!=null){$('jit').value=v.J;sync('jit')}if(v.bus)S.bus=v.bus;if(v.ev!=null)S.ev=v.ev;
+ if(v.kp!=null){$('kp').value=v.kp;$('ki').value=v.ki;sync('kp');sync('ki');S.now=S.t;requestWrite()}
+ markSeg();if(S.mode==='daq')startMode();$('pdesc').textContent=txt;
+ Q$('[data-p]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p==i))}
+function markSeg(){Q$('[data-bus]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.bus===S.bus));Q$('[data-ev]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.ev===S.ev))}
+function sync(id){const v=+$(id).value;
+ if(id==='nS'){S.N=v;$('nSO').textContent=v}
+ if(id==='sl'){S.slow=v;$('slO').textContent=v+'×'}
+ if(id==='jit'){S.J=v;$('jitO').textContent=v.toFixed(1)+' ms'}
+ if(id==='kp'){S.tool.kp=v;$('kpO').textContent=v.toFixed(4)+' A/rpm'}
+ if(id==='ki'){S.tool.ki=v;$('kiO').textContent=v.toFixed(2)+' A/(rpm·s)'}}
+const clearP=()=>Q$('[data-p]').forEach(b=>b.setAttribute('aria-pressed',false));
+for(const id of['nS','sl','jit','kp','ki']){sync(id);$(id).addEventListener('input',()=>{sync(id);if(id!=='sl')clearP();S.now=S.t;
+ if(id==='nS'&&S.mode==='daq')startMode();if(id==='kp'||id==='ki')requestWrite()})}
+Q$('[data-mode]').forEach(b=>b.onclick=()=>{history.replaceState(null,'','#'+b.dataset.mode);setMode(b.dataset.mode)});
+Q$('.series [data-m]').forEach(a=>a.onclick=e=>{e.preventDefault();history.replaceState(null,'','#'+a.dataset.m);setMode(a.dataset.m)});
+Q$('[data-bus]').forEach(b=>b.onclick=()=>{S.bus=b.dataset.bus;markSeg();clearP();startMode()});
+Q$('[data-ev]').forEach(b=>b.onclick=()=>{S.ev=+b.dataset.ev;markSeg();clearP();startMode()});
+$('presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)applyPreset(+b.dataset.p)});
+$('store').onclick=store;$('pwr').onclick=()=>{S.now=S.t;powerCycle()};
+const playLbl=()=>$('play').textContent=S.play?'Pause':'Play';$('play').onclick=()=>{S.play=!S.play;playLbl()};playLbl();
+
+/* ---- drawing ---- */
+const K={};function readK(){for(const n of['ink','mut','line','A','B','tq','org','vec','steel','bg','card'])K[n]=getComputedStyle($('k-'+n)).color}
+function fit(cv){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1,w=Math.round(r.width*d),h=Math.round(r.height*d);
+ if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}const x=cv.getContext('2d');x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,r.width,r.height);return[x,r.width,r.height]}
+const KC=k=>({req:K.B,res:K.tq,daq:K.org,cal:K.vec})[k];
+function box(x,X,Y,w,h,r,fill,stroke){x.beginPath();x.roundRect(X,Y,w,h,r);if(fill){x.fillStyle=fill;x.fill()}if(stroke){x.strokeStyle=stroke;x.lineWidth=1;x.stroke()}}
+function drawLink(){const cv=$('link');const[x,W]=fit(cv);const fs=clamp(W/38,10,13),lh=fs*1.6,sans=w=>x.font=`${w} ${fs}px "IBM Plex Sans",system-ui,sans-serif`,mono=(s=fs*.95)=>x.font=`500 ${s}px "IBM Plex Mono",monospace`;
+ x.textBaseline='middle';const P=8;
+ /* tool */
+ const tb={y:P,h:lh*3+8};box(x,P,tb.y,W-2*P,tb.h,10,K.bg,K.line);
+ sans(600);x.fillStyle=K.ink;x.textAlign='left';x.fillText('Tool · XCP master',P+10,tb.y+4+lh*.5);
+ const ax=W-P-10-fs*2.2,ay=tb.y+5;x.fillStyle=K.card;x.strokeStyle=K.mut;x.beginPath();x.moveTo(ax,ay);x.lineTo(ax+fs*1.6,ay);x.lineTo(ax+fs*2.2,ay+fs*.6);x.lineTo(ax+fs*2.2,ay+lh*1.2);x.lineTo(ax,ay+lh*1.2);x.closePath();x.fill();x.stroke();
+ mono(fs*.7);x.fillStyle=K.ink;x.textAlign='center';x.fillText('A2L',ax+fs*1.1,ay+lh*.7);
+ mono();x.textAlign='left';x.fillStyle=K.mut;x.fillText('A2L: n_act → 0x20000100 · SWORD · ×0.25 rpm',P+10,tb.y+4+lh*1.5);
+ x.fillStyle=S.mode==='poll'?K.tq:K.org;x.fillText(`records n_act = ${S.toolV.toFixed(1)} rpm`,P+10,tb.y+4+lh*2.5);
+ /* bus */
+ const yb=tb.y+tb.h+lh*1.6,xa=W*.22,xe=W*.78;
+ x.strokeStyle=K.mut;x.lineWidth=3;x.beginPath();x.moveTo(P,yb);x.lineTo(W-P,yb);x.stroke();x.lineWidth=2;
+ x.beginPath();x.moveTo(xa,tb.y+tb.h);x.lineTo(xa,yb);x.moveTo(xe,yb);x.lineTo(xe,yb+lh*1.1);x.stroke();
+ sans(400);x.fillStyle=K.mut;x.textAlign='left';x.font=`400 ${fs*.85}px "IBM Plex Sans",sans-serif`;x.fillText(BUS[S.bus].name,P,yb-lh*.55);
+ let cur=null;for(const f of S.frames)if(f.t0<=S.t&&(!cur||f.t0>cur.t0))cur=f;
+ if(cur){const c=KC(cur.kind),dn=cur.kind==='req'||cur.kind==='cal',p=clamp((S.t-cur.t0)/(cur.t1-cur.t0),0,1);
+  if(p<1){x.fillStyle=c;x.beginPath();x.arc(dn?xa+(xe-xa)*p:xe-(xe-xa)*p,yb,5,0,7);x.fill()}
+  mono(fs*.88);const txt=(dn?'▼ ':'▲ ')+cur.label,tw=Math.min(x.measureText(txt).width+16,W-2*P);
+  box(x,W/2-tw/2,yb+6,tw,lh*1.05,6,c);x.fillStyle='#fff';x.textAlign='center';x.save();x.beginPath();x.rect(W/2-tw/2+4,yb,tw-8,lh*2);x.clip();x.fillText(txt,W/2,yb+6+lh*.53);x.restore()}
+ /* ECU */
+ const ey=yb+lh*1.1+2,cal=S.mode==='cal',rows=8;let eh=lh*(2.3+rows)+10;if(cal)eh+=lh*3.4;if(S.layout)eh+=lh*(1.2+S.layout.length)+6;
+ box(x,P,ey,W-2*P,eh,10,K.bg,K.line);const L=P+10,R=W-P-10,c1=L+Math.max(62,W*.2),c2=L+Math.max(150,W*.5);
+ sans(600);x.fillStyle=K.ink;x.textAlign='left';x.fillText('ECU · XCP slave · RAM',L,ey+4+lh*.5);
+ x.font=`400 ${fs*.82}px "IBM Plex Sans",sans-serif`;x.fillStyle=K.mut;let y=ey+4+lh*1.4;
+ x.fillText('A2L name',L,y);x.fillText('address',c1,y);x.fillText('raw',c2,y);x.textAlign='right';x.fillText('physical',R,y);
+ const hc=S.mode==='poll'?K.tq:K.org;
+ for(let i=0;i<rows;i++){y=ey+4+lh*(2.4+i);const s=SIG[i],on=i<S.N,raw=rawOf(i),a=clamp(1-(S.rt-S.hit[i])/220,0,1);
+  if(on&&a>0){x.globalAlpha=a*.28;box(x,L-6,y-lh*.48,R-L+12,lh*.96,5,hc);x.globalAlpha=1}
+  x.globalAlpha=on?1:.35;mono();x.textAlign='left';x.fillStyle=K.ink;x.fillText(s.name,L,y);x.fillStyle=K.mut;x.fillText(hx(s.addr,8),c1,y);x.fillText(hx(raw,s.size*2),c2,y);
+  x.textAlign='right';x.fillStyle=K.ink;x.fillText(`${phys(i,raw).toFixed(s.d)} ${s.u}`,R,y);x.globalAlpha=1}
+ y=ey+4+lh*(2.4+rows);
+ if(cal){y+=lh*.3;x.font=`400 ${fs*.82}px "IBM Plex Sans",sans-serif`;x.fillStyle=K.mut;x.textAlign='left';x.fillText('Parameter',L,y);x.fillText('RAM (working)',c1,y);x.fillText('flash',c2,y);
+  const a=clamp(1-(S.rt-S.phit)/400,0,1);
+  ['kp','ki'].forEach((k,j)=>{const yy=y+lh*(1+j),d=S.ram[k]!==S.flash[k];if(a>0){x.globalAlpha=a*.25;box(x,L-6,yy-lh*.48,R-L+12,lh*.96,5,K.vec);x.globalAlpha=1}
+   mono();x.textAlign='left';x.fillStyle=K.ink;x.fillText(PAR[k].name,L,yy);x.fillStyle=d?K.vec:K.ink;x.fillText(fmtP(S.ram[k]),c1,yy);x.fillStyle=K.mut;x.fillText(fmtP(S.flash[k]),c2,yy);
+   if(d){x.textAlign='right';x.fillStyle=K.vec;x.fillText('unsaved',R,yy)}});
+  const yy=y+lh*2.9;if(S.storing){const p=clamp((S.t-S.storeT0)/FLASH_T,0,1);box(x,L,yy-4,R-L,8,4,K.card);box(x,L,yy-4,(R-L)*p,8,4,K.vec);x.font=`400 ${fs*.8}px "IBM Plex Sans",sans-serif`;x.fillStyle=K.mut;x.textAlign='left';x.fillText('writing flash…',L,yy-lh*.45)}
+  y+=lh*3.4}
+ if(S.layout){const lay=S.layout,pay=BUS[S.bus].pay-1;x.font=`400 ${fs*.82}px "IBM Plex Sans",sans-serif`;x.fillStyle=K.mut;x.textAlign='left';y+=lh*.2;
+  x.fillText(S.cfg?'DAQ list being written…':'DAQ list → one frame per ODT ('+pay+' B payload)',L,y);
+  const bx=L+fs*3.2,bw=(R-bx)/pay;
+  lay.forEach((o,k)=>{const yy=y+lh*(1+k);mono(fs*.8);x.fillStyle=K.mut;x.textAlign='left';x.fillText('PID '+k,L,yy);
+   x.globalAlpha=S.cfg?.4:1;box(x,bx,yy-lh*.38,R-bx,lh*.76,3,null,K.line);let xx=bx;
+   o.forEach(e=>{const w=e.size*bw;box(x,xx+1,yy-lh*.38+1,w-2,lh*.76-2,3,e.ts?K.steel:K.org);const nm=e.ts?'ts':SIG[e.i].name;x.fillStyle=e.ts?K.ink:'#fff';x.textAlign='center';
+    x.font=`500 ${fs*.72}px "IBM Plex Mono",monospace`;if(x.measureText(nm).width<w-4)x.fillText(nm,xx+w/2,yy);xx+=w});x.globalAlpha=1})}
+ if(S.off){x.globalAlpha=.85;box(x,P,ey,W-2*P,eh,10,K.card);x.globalAlpha=1;sans(600);x.fillStyle=K.A;x.textAlign='center';x.fillText('ECU off → booting, RAM ← flash',W/2,ey+eh/2)}
+ /* bus strip */
+ const sy=ey+eh+lh*1.4,sh=lh*2.6;x.font=`400 ${fs*.82}px "IBM Plex Sans",sans-serif`;x.fillStyle=K.mut;x.textAlign='left';x.fillText('Bus, last 50 ms',P,sy-lh*.5);
+ const ld=busLoad();x.textAlign='right';x.fillStyle=ld>.95?K.A:K.ink;x.fillText(`load ${Math.round(ld*100)} %`,W-P,sy-lh*.5);
+ box(x,P,sy,W-2*P,sh,6,K.bg,K.line);const sx=t=>P+(t-(S.t-STRIP))/STRIP*(W-2*P);
+  x.save();x.beginPath();x.rect(P,sy,W-2*P,sh);x.clip();
+ for(const f of S.frames){if(f.t0>S.t)continue;const dn=f.kind==='req'||f.kind==='cal',a=sx(f.t0),b=sx(Math.min(f.t1,S.t));x.fillStyle=KC(f.kind);x.fillRect(a,dn?sy+3:sy+sh/2+1,Math.max(1.2,b-a),sh/2-4)}
+ x.strokeStyle=K.A;x.lineWidth=2;for(const t of S.over){const a=sx(t);if(a<P)continue;x.beginPath();x.moveTo(a,sy+sh/2+2);x.lineTo(a,sy+sh-2);x.stroke()}
+ x.restore();
+ x.font=`400 ${fs*.72}px "IBM Plex Sans",sans-serif`;x.textAlign='left';for(const[t,yy]of[['tool → ECU',sy+sh*.25],['ECU → tool',sy+sh*.75]]){const w=x.measureText(t).width+8;box(x,P+2,yy-fs*.5,w,fs,3,K.bg);x.fillStyle=K.mut;x.fillText(t,P+6,yy)}
+ const need=Math.ceil(sy+sh+6);if(Math.abs(parseFloat(cv.style.height||0)-need)>2)cv.style.height=need+'px'}
+
+function drawPlot(){const[x,W,Hh]=fit($('plot'));const fs=clamp(W/50,10,13);x.font=`400 ${fs}px "IBM Plex Sans",sans-serif`;
+ const l=58,r=W-12,top=12,bot=Hh*.72,lt=bot+30,lb=Hh-22,t0=S.t-WIN,X=t=>l+(t-t0)/WIN*(r-l),Y=v=>bot-(v/2600)*(bot-top);
+ x.strokeStyle=K.line;x.lineWidth=1;x.fillStyle=K.mut;x.textAlign='right';x.textBaseline='middle';
+ for(const v of[0,1000,2000]){x.beginPath();x.moveTo(l,Y(v));x.lineTo(r,Y(v));x.stroke();x.fillText(v,l-6,Y(v))}
+ x.save();x.translate(10,(top+bot)/2);x.rotate(-Math.PI/2);x.textAlign='center';x.fillText('n_act [rpm]',0,0);x.restore();
+ x.textAlign='center';for(let k=0;k<=4;k++){const t=t0+k*0.1;x.fillText(k===4?'now':`−${400-k*100} ms`,X(t),Hh-8)}
+ x.save();x.beginPath();x.rect(l,0,r-l,Hh);x.clip();
+ S.marks.forEach((m,j)=>{const a=X(m.t);x.strokeStyle=K.vec;x.setLineDash([4,4]);x.beginPath();x.moveTo(a,top);x.lineTo(a,lb);x.stroke();x.setLineDash([]);x.fillStyle=K.vec;x.textAlign='left';x.fillText(m.txt,a+4,top+8+(j%3)*16)})
+ x.strokeStyle=K.mut;x.setLineDash([5,4]);x.lineWidth=1.2;x.beginPath();S.hist.forEach((p,k)=>k?x.lineTo(X(p.t),Y(p.r)):x.moveTo(X(p.t),Y(p.r)));x.stroke();x.setLineDash([]);
+ x.strokeStyle=K.steel;x.lineWidth=5;x.beginPath();S.hist.forEach((p,k)=>k?x.lineTo(X(p.t),Y(p.n)):x.moveTo(X(p.t),Y(p.n)));x.stroke();
+ const c=S.mode==='poll'?K.tq:K.org,sm=S.samples;x.strokeStyle=c;x.lineWidth=2;x.beginPath();
+ sm.forEach((s,k)=>{if(!k||s.ts-sm[k-1].ts>0.03)x.moveTo(X(s.ts),Y(s.v));else{x.lineTo(X(s.ts),Y(sm[k-1].v));x.lineTo(X(s.ts),Y(s.v))}});if(sm.length&&!S.off&&S.t-sm[sm.length-1].ts<0.03)x.lineTo(X(S.t),Y(sm[sm.length-1].v));x.stroke();
+ const vis=sm.filter(s=>s.ts>t0);if(vis.length<140){x.fillStyle=c;for(const s of vis){x.beginPath();x.arc(X(s.ts),Y(s.v),2.8,0,7);x.fill()}}
+ /* timing lane */
+ const ya=lt+6,yb2=lb-6;x.lineWidth=1.2;
+ for(const s of vis){const a=X(s.tt),b=X(s.ts);x.strokeStyle=c;x.globalAlpha=.7;x.beginPath();x.moveTo(a,ya);x.lineTo(b,yb2);x.stroke();x.globalAlpha=1;
+  if(vis.length<140){x.fillStyle=K.mut;x.beginPath();x.arc(a,ya,2.5,0,7);x.fill();x.fillStyle=c;x.beginPath();x.arc(b,yb2,2.5,0,7);x.fill()}}
+ x.strokeStyle=K.A;x.lineWidth=2;for(const t of S.over){const a=X(t);x.beginPath();x.moveTo(a-3,yb2-3);x.lineTo(a+3,yb2+3);x.moveTo(a+3,yb2-3);x.lineTo(a-3,yb2+3);x.stroke()}
+ x.restore();
+ x.textAlign='left';x.fillStyle=K.mut;x.fillText('taken',4,ya);x.fillStyle=c;x.fillText('stamped',4,yb2);
+ const last=S.hist[S.hist.length-1];if(last){x.textAlign='right';x.fillStyle=K.mut;x.fillText('inside the ECU',r-4,Y(last.n)+(last.n>1500?16:-16));
+  x.fillStyle=c;x.fillText('what the tool records',r-4,Y(last.n)+(last.n>1500?32:-32))}
+ if(S.off){x.fillStyle=K.A;x.textAlign='center';x.fillText('ECU off: no measurement',(l+r)/2,top+28)}}
+
+/* ---- readouts ---- */
+function card(i,k,n,p,cls=''){$('k'+i).textContent=k;$('n'+i).textContent=n;$('n'+i).className='n '+cls;$('p'+i).innerHTML=p}
+function readouts(){const sm=S.samples.filter(s=>s.ts>S.t-0.2),rate=sm.length/0.2,ld=busLoad();
+ const raw=S.lastRaw0,a2l=()=>card(4,'A2L decode of n_act',`${phys(0,raw).toFixed(1)} rpm`,`raw <code>${hx(raw,4)}</code> = ${raw} → ${raw} × 0.25 + 0. Without the A2L these are just two bytes at <code>0x20000100</code>.`);
+ if(S.mode==='poll'){const errs=sm.map(s=>s.ts-s.tt),e=errs.length?Math.max(...errs)*1e3:0,rt=rate>0?1/(rate*S.N):0;
+  card(1,'Samples of n_act per second',`${Math.round(rate)} Hz`,(rate<100?'Too few for a 20 ms speed step: the staircase hides the real shape.':'Each value costs a full request and response.')+(S.N>1?` The ${S.N} signals are read about ${(rt*1e3).toFixed(1)} ms apart, so not from the same instant.`:''),'t');
+  card(2,'Time-stamp error (worst, last 200 ms)',`${e.toFixed(1)} ms`,e<1?'Small: the PC answers fast.':e<5?'The tool shifts every sample later than it really happened.':'Large: time-aligned analysis (e.g. i_q vs n_act phase) is unreliable.','t');
+  card(3,'Bus load',`${Math.round(ld*100)} %`,ld<.3?'Mostly idle: polling is limited by waiting, not by the bus.':'The round trips fill the bus.');a2l()}
+ else if(S.mode==='daq'){const L=S.layout||[],pred=L.length*(1e3/S.ev)*tFrame(8)*(BUS[S.bus].fd?1:1);
+  const fT=L.length?tFrame(1+L[0].reduce((a,e)=>a+e.size,0)):0,predL=L.length*(1/(S.ev*1e-3))*fT;
+  card(1,'Samples per signal per second',S.cfg?'setup…':`${Math.round(rate)} Hz`,S.cfg?'The tool is writing the DAQ list; nothing is measured yet.':`All ${S.N} signals come from the same ${evName()} event.`+(S.overN?` <span class="r">${S.overN} events lost.</span>`:''),'o');
+  card(2,'Time-stamp error','0 ms','The ECU stamps each event itself (10 µs ticks). The PC clock is not used.','o');
+  card(3,`Bus load · ${L.length} ODT${L.length>1?'s':''} per event`,`${Math.round(ld*100)} %`,predL>1?`<span class="r">Overload:</span> needs ${Math.round(predL*100)} % of the bus. The ECU queue overflows and drops whole events.`:`Predicted ${Math.round(predL*100)} %: ${L.length} × ${(1/(S.ev*1e-3)).toFixed(0)}/s × ${(fT*1e3).toFixed(2)} ms.`,predL>1?'r':'');a2l()}
+ else{const d=k=>S.ram[k]!==S.flash[k];
+  card(1,'Kp_spd in RAM (used now)',fmtP(S.ram.kp),`flash: ${fmtP(S.flash.kp)}`+(S.tool.kp!==S.ram.kp?' · <span class="v">writing…</span>':''),'v');
+  card(2,'Ki_spd in RAM (used now)',fmtP(S.ram.ki),`flash: ${fmtP(S.flash.ki)}`+(S.tool.ki!==S.ram.ki?' · <span class="v">writing…</span>':''),'v');
+  const os=S.os==null?0:S.os*100;card(3,'Overshoot of the last step',`${Math.max(0,os).toFixed(0)} %`,os<2?'Clean, almost no overshoot.':os<15?'Some overshoot; often acceptable for speed.':'Large overshoot: lower Ki or raise Kp.');
+  const u=d('kp')||d('ki');card(4,'Unsaved changes',S.storing?'storing…':u?'yes':'no',u?'RAM and flash differ. A power cycle would bring back the flash values.':'RAM matches flash: a power cycle changes nothing.',u?'v':'')}}
+
+
+/* ---- A2L panel ---- */
+const LN={n_act:'Actual motor speed',i_q:'Torque current',n_ref:'Speed target',u_dc:'DC link voltage',t_fet:'MOSFET temperature',duty:'PWM duty',i_d:'Flux current',angle:'Rotor angle'};
+const AE=[...SIG.map((s,i)=>({i,name:s.name})),{p:'kp',name:'Kp_spd'},{p:'ki',name:'Ki_spd'}];let aSel=0;
+$('aPick').innerHTML=AE.map((e,k)=>`<button data-a="${k}" aria-pressed="${k===0}">${e.name}</button>`).join('');
+$('aPick').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;aSel=+b.dataset.a;Q$('[data-a]').forEach(x=>x.setAttribute('aria-pressed',x===b));drawA2L(true)});
+const sp=(c,t)=>`<span class="${c}">${t}</span>`,kw=t=>sp('kw',t);
+const leBytes=(v,n,fl)=>{const d=new DataView(new ArrayBuffer(4));fl?d.setFloat32(0,v,true):d.setInt32(0,v,true);return[...new Uint8Array(d.buffer)].slice(0,n)};
+const nf=v=>+v.toPrecision(6)+'';
+function drawA2L(full){const e=AE[aSel];let bytes,addr,chain;
+ if(e.p==null){const s=SIG[e.i],r=RANGE[s.type],cm='CM_'+s.name,lo=r[0]*s.f+s.o,hi=r[1]*s.f+s.o,raw=rawOf(e.i),ph=phys(e.i,raw);addr=s.addr;bytes=leBytes(raw,s.size);
+  if(full)$('aTxt').innerHTML=[kw('/begin MOD_COMMON ""')+'  '+kw('BYTE_ORDER')+' MSB_LAST  '+kw('/end MOD_COMMON'),'',
+   kw('/begin MEASUREMENT ')+sp('nm',s.name)+` "${LN[s.name]}"`,'  '+sp('b',s.type)+' '+sp('v',cm)+' 0 0 '+sp('t',nf(lo)+' '+nf(hi)),'  '+kw('ECU_ADDRESS ')+sp('o',hx(s.addr,8)),kw('/end MEASUREMENT'),'',
+   kw('/begin COMPU_METHOD ')+sp('nm',cm)+' ""','  '+sp('v',`LINEAR "%8.${s.d}" "${s.u}"`),'  '+kw('COEFFS_LINEAR ')+sp('v',nf(s.f)+' '+nf(s.o)),kw('/end COMPU_METHOD')].join('\n');
+  chain=[`<div class="lb">2 · read ${s.size} byte${s.size>1?'s':''} as <span class="b">${s.type}</span>${s.size>1?', lowest byte first':''}</div><div class="big b">${hx(raw,s.size*2)} = ${raw}</div>`,
+   `<div class="arrow">↓ <span class="v">× ${nf(s.f)} ${s.o<0?'− '+nf(-s.o):'+ '+nf(s.o)}</span></div>`,
+   `<div class="lb">3 · physical value</div><div class="big">${ph.toFixed(s.d)} ${s.u}</div>`,
+   `<div class="lb">4 · within the <span class="t">limits</span>?</div><div class="lim"><i style="left:calc(${clamp((ph-lo)/(hi-lo),0,1)*100}% - 2px)"></i></div><div class="lims"><span>${nf(lo)}</span><span>${nf(hi)} ${s.u}</span></div>`]}
+ else{const P=PAR[e.p],v=S.ram[e.p];addr=P.addr;bytes=leBytes(v,4,true);
+  if(full)$('aTxt').innerHTML=[kw('/begin MOD_COMMON ""')+'  '+kw('BYTE_ORDER')+' MSB_LAST  '+kw('/end MOD_COMMON'),'',
+   kw('/begin CHARACTERISTIC ')+sp('nm',P.name)+` "Speed loop ${e.p==='kp'?'P':'I'} gain"`,'  VALUE '+sp('o',hx(P.addr,8))+' '+sp('b','RL_FLOAT32')+' 0 '+sp('v','NO_COMPU_METHOD')+' '+sp('t',e.p==='kp'?'0 0.01':'0 2'),kw('/end CHARACTERISTIC'),'',
+   kw('/begin RECORD_LAYOUT ')+sp('b','RL_FLOAT32'),'  '+kw('FNC_VALUES')+' 1 '+sp('b','FLOAT32_IEEE')+' COLUMN_DIR DIRECT',kw('/end RECORD_LAYOUT')].join('\n');
+  chain=[`<div class="lb">2 · read 4 bytes as <span class="b">FLOAT32_IEEE</span></div><div class="big b">${fmtP(v)}</div>`,
+   `<div class="arrow">↓ <span class="v">NO_COMPU_METHOD: raw = physical</span></div>`,
+   `<div class="lb">3 · value the speed loop uses now (RAM)</div><div class="big v">${fmtP(v)} ${e.p==='kp'?'A/rpm':'A/(rpm·s)'}</div><div class="lb">flash keeps ${fmtP(S.flash[e.p])}${S.flash[e.p]!==v?' · <span class="v">unsaved</span>':''}. A tool writes only between the <span class="t">limits</span>.</div>`]}
+ $('aDec').innerHTML=`<div class="lb">1 · RAM at <span class="o">${hx(addr,8)}</span></div><div class="bytes">${bytes.map((b,k)=>`<div class="byte">${b.toString(16).toUpperCase().padStart(2,'0')}<small>+${k}</small></div>`).join('')}</div><div class="arrow">↓</div>`+chain.join('')}
+drawA2L(true);
+/* ---- loop ---- */
+readK();
+const h0=location.hash.slice(1);setMode(MODE[h0]?h0:'poll');
+for(let i=0;i<90;i++)advance(5e-3);
+let last=performance.now(),fr=0,kAge=60;
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;S.rt=now;
+ if(kAge--<=0){readK();kAge=60}
+ if(S.play)advance(dt/S.slow);
+ drawLink();drawPlot();if(fr++%6===0){readouts();drawA2L(false)}requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

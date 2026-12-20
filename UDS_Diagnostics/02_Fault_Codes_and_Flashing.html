@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UDS 2: Fault codes and flashing</title>
+<meta name="claude:search" content="Interactive explainer on UDS diagnostics, part 2 of 2: DTC status byte, fault detection counter debouncing, pending, confirmed, aging, services 0x19 and 0x14, and ECU flashing over UDS (programming session, security access 0x27, erase routine, 0x34, 0x36, 0x37, checksum check, reset, bootloader recovery).">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#16191d;--muted:#5b6470;--mut:#5b6470;--line:#e3e6ea;--soft:#f5f6f8;--card:#f5f6f8;--head:#1d2126;--vec:#7b3fe4;--req:#1f6fd1;--pos:#15803d;--neg:#d62839;--wait:#d9711c;--pci:#7b3fe4;--data:#4a525c;--lamp:#c98a00}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+h1,h2,h3{line-height:1.08;margin:0 0 .4em;font-weight:600}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:19px}
+.c-req{color:var(--req);font-weight:600}.c-pos{color:var(--pos);font-weight:600}.c-neg{color:var(--neg);font-weight:600}.c-wait{color:var(--wait);font-weight:600}.c-pci{color:var(--pci);font-weight:600}
+code,.mono{font-family:'IBM Plex Mono',monospace;font-size:.95em}
+header{background:var(--head);color:#eef1f4;padding:30px 0 26px}
+header h1{font-size:clamp(32px,4.6vw,50px);margin-bottom:.25em}
+header p{margin:0 0 10px;color:#b9c0c8}header a{color:#cdb8ff}
+.toc{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px}.toc a{color:#eef1f4}
+.series{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:14px;color:#9aa3ae;margin:0 0 14px}.series a{color:#cdb8ff}.series b{color:#fff;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:13px;color:var(--mut);padding-top:10px;padding-bottom:2px}.legend b{font-weight:600}
+#play{font:600 14px "IBM Plex Sans",sans-serif;border:0;background:var(--ink);color:#fff;border-radius:10px;padding:0 14px;min-height:36px;cursor:pointer}
+.chap{font-size:15px;color:var(--mut);margin:0 0 6px}
+.mem{font-style:italic;color:var(--vec)!important}
+section{padding:44px 0;border-top:1px solid var(--line)}
+.lead{color:#3d444d;max-width:860px;margin:0 0 16px;font-size:17px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;align-items:start}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border-radius:14px;padding:10px}
+canvas{display:block;width:100%}
+.cap{font-size:13px;color:var(--muted);margin:4px 4px 0}
+.ctrls{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px 22px;margin-top:14px}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--muted)}
+.ctl output{font:500 14px 'IBM Plex Mono',monospace;color:var(--ink);white-space:nowrap}
+.ctl{transition:opacity .2s}
+input[type=range]{width:100%;accent-color:var(--vec);height:32px;margin:2px 0}
+input[type=range]:focus-visible,button:focus-visible{outline:3px solid var(--vec);outline-offset:2px}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid #cfd4da;border-radius:9px;overflow:hidden;margin-top:4px}
+.seg button{border:0;border-right:1px solid #e1e4e8;background:#fff;color:var(--ink);padding:7px 11px;font:500 14px 'IBM Plex Sans',sans-serif;cursor:pointer;min-height:36px}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--ink);color:#fff}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 6px}
+.presets button{border:1px solid #cfd4da;background:#fff;border-radius:999px;padding:7px 14px;font:500 14px 'IBM Plex Sans',sans-serif;cursor:pointer;min-height:38px;color:var(--ink)}
+.presets button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pdesc{margin:0 0 12px;color:#3d444d;font-size:15px;min-height:1.5em}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:18px}
+.card{border-radius:12px;padding:12px 14px;background:var(--bg);border:1px solid var(--line)}
+.card .k{font-size:13px;color:var(--muted)}
+.card .v{font:600 clamp(20px,2.4vw,28px)/1.2 'IBM Plex Mono',monospace;margin:2px 0 4px}
+.card .i{font-size:14px;line-height:1.4}
+.explain{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:22px;margin-top:20px}
+@media(max-width:860px){.explain{grid-template-columns:minmax(0,1fr)}}
+ol.how{margin:6px 0;padding-left:22px}ol.how li{margin:4px 0}
+.formula{background:#f1ecfd;border-radius:10px;padding:12px 14px;font:15px/1.75 'IBM Plex Mono',monospace;overflow-x:auto;white-space:nowrap}
+.cheat{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:10px}.cheat>div{background:var(--card);border-radius:12px;padding:14px 16px}.cheat h3{margin:0 0 4px}.cheat p{margin:4px 0 0;font-size:15px}
+</style>
+</head>
+<body>
+<div id="pal" hidden><span data-c="ink" style="color:var(--ink)"></span><span data-c="mut" style="color:var(--mut)"></span><span data-c="req" style="color:var(--req)"></span><span data-c="pos" style="color:var(--pos)"></span><span data-c="neg" style="color:var(--neg)"></span><span data-c="wait" style="color:var(--wait)"></span><span data-c="pci" style="color:var(--pci)"></span><span data-c="data" style="color:var(--data)"></span><span data-c="lamp" style="color:var(--lamp)"></span></div>
+<header><div class="wrap">
+<nav class="series" aria-label="Series"><a href="../index.html">All topics</a> <span>·</span> <a href="01_ISO_TP_and_Services.html">1 · ISO-TP and services</a> <span>→</span> <b aria-current="page">2 · Fault codes and flashing</b></nav>
+<h1>Fault codes and flashing</h1>
+<p>Press a preset, watch the bytes.</p>
+<nav class="toc"><a href="#s3">3 · Fault codes</a><a href="#s4">4 · Flashing</a></nav>
+</div></header>
+<div class="wrap legend"><b style="color:var(--req)">blue = tester request</b><b style="color:var(--pos)">green = yes</b><b style="color:var(--neg)">red = no / fault</b><b style="color:var(--wait)">orange = wait</b><b style="color:var(--pci)">violet = protocol bytes</b><button id="play" type="button">Pause</button><div class="seg" id="slow"><button type="button" data-v=".4">0.4×</button><button type="button" data-v="1" class="on">1×</button><button type="button" data-v="3">3×</button></div></div>
+<section id="s3"><div class="wrap">
+<p class="chap">Chapter 3</p>
+<h2>Fault codes: debounce, confirm, aging</h2>
+<p class="lead">A monitor reports pass or fail. A counter filters it, and a status byte remembers what happened across drive cycles.</p>
+<div class="pbox"></div>
+<div class="grid2">
+<div class="panel"><canvas class="hero" style="height:380px"></canvas></div>
+<div class="panel"><canvas class="pl" style="height:90px"></canvas><canvas class="pl" style="height:130px"></canvas><canvas class="bits" style="height:150px"></canvas><p class="cap">Eight drive cycles, each shortened to 2.4 s. Grey = ignition off.</p></div>
+</div>
+<div class="cbox"></div>
+<div class="cards"></div>
+<div class="explain">
+<div><ol class="how"><li>Each fail step moves the <span class="c-pci">FDC</span> up, each pass down. +127 = <span class="c-neg">failed</span>, −128 = <span class="c-pos">passed</span>.</li><li>First failed cycle: <span class="c-wait">pending</span>.</li><li>N failed cycles in a row: <span class="c-neg">confirmed</span>, lamp on.</li><li>M clean cycles: the confirmed DTC <b>ages</b> out. <code>14 FF FF FF</code> clears it at once.</li></ol></div>
+<div><div class="formula">Status bit: 0 TF · 1 TFTOC · 2 pending · 3 confirmed<br>4 TNCSLC · 5 TFSLC · 6 TNCTOC · 7 warning lamp<br><span class="c-req">19 02 08</span> → <span class="c-pos">59 02 FF</span> DTC DTC DTC <span class="c-pci">status</span><br><span class="c-req">14 FF FF FF</span> → <span class="c-pos">54</span>, status = 0x50</div></div>
+</div>
+</div></section>
+
+<section id="s4"><div class="wrap">
+<p class="chap">Chapter 4</p>
+<h2>Flashing: session → security → erase → 34 / 36 / 37 → check → reset</h2>
+<p class="lead">The bootloader stays; only the application is erased and rewritten, block by block.</p>
+<div class="pbox"></div>
+<div class="grid2">
+<div class="panel"><canvas class="hero" style="height:400px"></canvas></div>
+<div class="panel"><canvas class="mm" style="height:400px"></canvas><p class="cap">Top: application flash. Bottom: where the real time goes (the animation compresses it).</p></div>
+</div>
+<div class="cbox"></div>
+<div class="cards"></div>
+<div class="explain">
+<div><ol class="how"><li><code>10 03</code>, <code>85 02</code>, then <code>10 02</code>: the ECU restarts in its bootloader.</li><li><code>27 01</code> gives a seed; <code>27 02</code> returns the key computed with a shared secret.</li><li><code>31 01 FF 00</code> erases (with <span class="c-wait">78</span>s), <code>34</code> announces address and size, the answer sets the block length.</li><li><code>36</code> blocks with a counter, <code>37</code> ends, <code>31 01 FF 01</code> checks the checksum, <code>11 01</code> starts the new application.</li></ol></div>
+<div><div class="formula">blocks = ⌈size / (maxBlockLength − 2)⌉<br>36 counter: 01, 02 … FF, 00, 01 …<br>time ≈ erase + blocks × (frames × t_frame + write)</div></div>
+</div>
+</div></section>
+
+<section id="cheat"><div class="wrap"><h2>Cheat sheet</h2><div class="cheat">
+<div><h3>Debounce</h3><p>FDC climbs to +127 = failed, falls to −128 = passed.</p><p class="mem">Count, don't react.</p></div>
+<div><h3>Pending → confirmed</h3><p>One failed cycle: pending. N in a row: confirmed, lamp on.</p><p class="mem">Once is pending, twice is real.</p></div>
+<div><h3>Aging</h3><p>M clean cycles erase a confirmed DTC.</p><p class="mem">Time heals.</p></div>
+<div><h3>19 / 14</h3><p><code>19 02 mask</code> reads, <code>14 FF FF FF</code> clears all (status 0x50).</p><p class="mem">Nineteen reads, fourteen wipes.</p></div>
+<div><h3>Flash order</h3><p><code>10 03 · 85 · 10 02 · 27 · 31 · 34 · 36… · 37 · 31 · 11</code></p><p class="mem">Open, unlock, wipe, write, check, reboot.</p></div>
+<div><h3>Bootloader</h3><p>Never erased. After power loss or a bad checksum it waits for the next flash.</p><p class="mem">The safety net.</p></div>
+</div><p style="margin-top:26px"><a href="01_ISO_TP_and_Services.html" style="color:var(--vec)">← ISO-TP and services</a> &nbsp; <a href="../index.html" style="color:var(--vec)">All topics</a></p></div></section>
+<footer class="wrap" style="padding:18px 20px 40px;font-size:13px;color:var(--mut)">Illustrative values: DTC 01 23 45, address 0x00010000, erase 8 ms/KB, write 6 ms/KB, CAN 500 kbit/s and CAN FD 2 Mbit/s data phase. Debounce, confirm and aging rules are configured per DTC (OEM spec / AUTOSAR Dem); real aging often takes 40 cycles. Routine IDs and the check result byte are OEM-specific.</footer>
+<script>
+{
+'use strict';
+const $=s=>document.querySelector(s);
+const FONT="'IBM Plex Sans', system-ui, sans-serif",MONO="'IBM Plex Mono', ui-monospace, monospace";
+const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+const ease=x=>x<.5?2*x*x:1-2*(1-x)*(1-x);
+const C={};document.querySelectorAll('#pal span').forEach(s=>C[s.dataset.c]=getComputedStyle(s).color);
+const hx=b=>(b&255).toString(16).toUpperCase().padStart(2,'0');
+const hexs=a=>a.map(hx).join(' ');
+const fnum=v=>String(+(+v).toPrecision(3));
+const fms=s=>s<1?(s*1000).toFixed(s<.01?2:s<.1?1:0)+' ms':s.toFixed(s<10?2:1)+' s';
+function fit(cv){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1,w=Math.max(1,Math.round(r.width*d)),h=Math.max(1,Math.round(r.height*d));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,r.width,r.height);return{g,w:r.width,h:r.height};}
+function ticks(a,b,n){if(!(b>a))return[a];const s0=(b-a)/n,m=Math.pow(10,Math.floor(Math.log10(s0))),f=s0/m,s=(f<1.5?1:f<3?2:f<7?5:10)*m,o=[];for(let v=Math.ceil(a/s-1e-9)*s;v<=b+1e-9*s;v+=s)o.push(Math.abs(v)<s*1e-6?0:v);return o;}
+function rr(g,x,y,w,h,r){g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h);}
+function wrap(g,text,x,y,mw,lh){const ws=String(text).split(' ');let line='',n=0;for(const wd of ws){const t=line?line+' '+wd:wd;if(g.measureText(t).width>mw&&line){g.fillText(line,x,y+n*lh);n++;line=wd;}else line=t;}if(line){g.fillText(line,x,y+n*lh);n++;}return n*lh;}
+const KC=()=>({req:C.req,pos:C.pos,neg:C.neg,wait:C.wait,pci:C.pci,data:C.data,pad:'#e6e8ec'});
+function cellRow(g,x,y,bytes,kinds,cw,ch,per){per=per||bytes.length;const kc=KC();g.textAlign='center';g.textBaseline='middle';g.font='600 '+Math.max(9,Math.min(14,cw*.42))+'px '+MONO;
+ for(let i=0;i<bytes.length;i++){const r=Math.floor(i/per),c=i%per,cx=x+c*cw,cy=y+r*ch,k=kinds[i]||'data';g.fillStyle=kc[k]||k;rr(g,cx+1,cy+1,cw-2,ch-2,Math.min(5,cw*.15));g.fill();g.fillStyle=k==='pad'?'#8a929c':'#fff';g.fillText(bytes[i]===null?'…':hx(bytes[i]),cx+cw/2,cy+ch/2+.5);}
+ return Math.ceil(bytes.length/per)*ch;}
+function msgKinds(b,kind){return b.map((v,i)=>i===0?kind:(kind==='neg'||kind==='wait')&&i===2?kind:'data');}
+function trunc(b,k,max){if(b.length<=max)return[b,k];return[b.slice(0,max-1).concat([null]),k.slice(0,max-1).concat(['pad'])];}
+function node(g,x,y,w,h,title,sub,hl){g.fillStyle='#fff';g.strokeStyle=hl||'#c3c9d1';g.lineWidth=hl?2.5:1.5;rr(g,x,y,w,h,10);g.fill();g.stroke();g.textAlign='center';g.textBaseline='middle';g.fillStyle=C.ink;g.font='600 14px '+FONT;g.fillText(title,x+w/2,y+h/2-(sub?8:0));
+ if(sub){let fs=12;g.font=fs+'px '+FONT;while(fs>9&&g.measureText(sub).width>w-8){fs--;g.font=fs+'px '+FONT;}g.fillStyle=hl||C.mut;g.fillText(sub,x+w/2,y+h/2+10);}}
+function pill(g,cx,cy,text,col,alpha){g.font='600 12px '+MONO;const tw=g.measureText(text).width+14;g.globalAlpha=alpha??1;g.fillStyle=col;rr(g,cx-tw/2,cy-11,tw,22,11);g.fill();g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(text,cx,cy+.5);g.globalAlpha=1;}
+function label(g,x,y,text,col,font,align){g.font=font||'600 12px '+FONT;g.fillStyle=col||C.mut;g.textAlign=align||'left';g.textBaseline='top';g.fillText(text,x,y);}
+
+function plot(cv,o){
+ const {g,w,h}=fit(cv);
+ const L=44,R=10,T=6,B=o.xlab===false?6:20,pw=w-L-R,ph=h-T-B;
+ const t0=o.t0??0,t1=o.t1,y0=o.y0,y1=o.y1;
+ const X=t=>L+(t-t0)/(t1-t0)*pw,Y=y=>T+(1-(y-y0)/(y1-y0))*ph;
+ if(o.under)o.under(g,X,Y,T,ph);
+ g.font='11px '+FONT;g.lineWidth=1;g.strokeStyle='#eceef1';g.fillStyle='#7d858f';g.textAlign='right';g.textBaseline='middle';
+ for(const v of(o.yticks||ticks(y0,y1,ph<90?2:4))){const y=Y(v);g.beginPath();g.moveTo(L,y);g.lineTo(L+pw,y);g.stroke();g.fillText(o.yfmt?o.yfmt(v):fnum(v),L-5,y);}
+ const xt=ticks(t0,t1,pw<360?4:7);g.textBaseline='top';
+ xt.forEach((v,k)=>{const x=X(v);g.beginPath();g.moveTo(x,T);g.lineTo(x,T+ph);g.stroke();if(o.xlab!==false){const last=k===xt.length-1;g.textAlign=last&&x>L+pw-30?'right':'center';g.fillText(fnum(v)+(last?(o.xu??' s'):''),last&&x>L+pw-30?L+pw:x,T+ph+4);}});
+ if(y0<0&&y1>0){g.strokeStyle='#b9bec6';g.beginPath();g.moveTo(L,Y(0));g.lineTo(L+pw,Y(0));g.stroke();}
+ g.strokeStyle='#d5d9de';g.strokeRect(L+.5,T+.5,pw-1,ph-1);
+ g.save();g.beginPath();g.rect(L,T,pw,ph);g.clip();
+ const dots=[];
+ for(const s of o.series){const t=s.t||o.t,y=s.y,n=Math.min(t.length,y.length);if(!n)continue;
+  let lim=null;if(o.play!=null){const dts=(t[n-1]-t[0])/(n-1);lim=clamp(Math.round((o.play-t[0])/dts),0,n-1);}
+  const path=m=>{g.beginPath();let pv=null;for(let i=0;i<=m;i++){const v=y[i];if(v!==v){pv=null;continue;}const px=X(t[i]),py=Y(v);if(pv===null)g.moveTo(px,py);else{if(s.step)g.lineTo(px,pv);g.lineTo(px,py);}pv=py;}g.stroke();};
+  g.strokeStyle=s.c;g.lineWidth=s.w||2;g.setLineDash(s.dash||[]);g.lineJoin='round';
+  if(lim!=null){g.globalAlpha=.2;path(n-1);g.globalAlpha=1;path(lim);dots.push([t[lim],y[lim],s.c]);}else path(n-1);
+  g.setLineDash([]);}
+ if(o.extra)o.extra(g,X,Y,T,ph);
+ if(o.play!=null){const x=X(o.play);g.strokeStyle='rgba(31,35,40,.3)';g.lineWidth=1;g.beginPath();g.moveTo(x,T);g.lineTo(x,T+ph);g.stroke();}
+ for(const [dx,dv,dc] of dots){if(dv!==dv)continue;g.fillStyle=dc;g.beginPath();g.arc(X(dx),Y(clamp(dv,y0,y1)),3.6,0,7);g.fill();}
+ g.restore();
+ g.font='600 12px '+FONT;g.textBaseline='top';g.textAlign='left';let lx=L+6;
+ for(const l of(o.labels||[])){const tw=g.measureText(l[0]).width;if(lx+tw>L+pw)break;g.fillStyle='rgba(255,255,255,.88)';g.fillRect(lx-3,T+2,tw+6,16);g.fillStyle=l[1];g.fillText(l[0],lx,T+4);lx+=tw+12;}
+ return{X,Y,L,T,pw,ph};
+}
+
+let clock=0;
+const W=[];
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.target._w)e.target._w.visible=e.isIntersecting;}),{rootMargin:'150px'});
+function widget(w){W.push(w);w.visible=false;w.t0=0;w.el._w=w;io.observe(w.el);w.compute();}
+function ui(w,k,fromInput){const u=w.ui[k],v=w.p[k];if(u.seg){u.seg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===String(v)));return;}
+ if(!fromInput)u.inp.value=u.d.log?1000*Math.log(v/u.d.min)/Math.log(u.d.max/u.d.min):v;u.out.textContent=u.d.fmt?u.d.fmt(v):String(v);}
+function controls(host,w,defs){const box=document.createElement('div');box.className='ctrls';host.appendChild(box);w.p=w.p||{};w.ui=w.ui||{};
+ for(const d of defs){const c=document.createElement('div');c.className='ctl';w.p[d.k]=d.v;
+  if(d.seg){c.innerHTML='<label><span></span></label><div class="seg"></div>';c.querySelector('span').textContent=d.label;const sg=c.querySelector('.seg');
+   for(const [v,t] of d.seg){const b=document.createElement('button');b.type='button';b.textContent=t;b.dataset.v=v;b.onclick=()=>{w.p[d.k]=v;ui(w,d.k);w.compute();w.t0=clock;};sg.appendChild(b);}
+   w.ui[d.k]={seg:sg,d,box:c};}
+  else{c.innerHTML='<label><span></span><output></output></label><input type="range">';c.querySelector('span').textContent=d.label;const inp=c.querySelector('input');
+   if(d.log){inp.min=0;inp.max=1000;inp.step=1;}else{inp.min=d.min;inp.max=d.max;inp.step=d.step;}
+   inp.setAttribute('aria-label',d.label);
+   inp.oninput=()=>{w.p[d.k]=d.log?d.min*Math.pow(d.max/d.min,inp.value/1000):+inp.value;ui(w,d.k,true);w.compute();};
+   w.ui[d.k]={inp,out:c.querySelector('output'),d,box:c};}
+  box.appendChild(c);ui(w,d.k);}
+ w.set=vals=>{Object.assign(w.p,vals);for(const k in w.ui)ui(w,k);w.compute();w.t0=clock;};}
+function presets(host,w,list){const bar=document.createElement('div');bar.className='presets';const desc=document.createElement('p');desc.className='pdesc';host.appendChild(bar);host.appendChild(desc);
+ list.forEach((p,j)=>{const b=document.createElement('button');b.type='button';b.textContent=p[0];if(!j)b.classList.add('on');b.onclick=()=>{bar.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');desc.textContent=p[2];w.set(p[1]);};bar.appendChild(b);});
+ desc.textContent=list[0][2];w.set(list[0][1]);}
+function cards(host,n){const out=[];for(let i=0;i<n;i++){const c=document.createElement('div');c.className='card';c.innerHTML='<div class="k"></div><div class="v"></div><div class="i"></div>';host.appendChild(c);out.push(c);}return out;}
+function sc(c,k,v,i,col){c.children[0].textContent=k;c.children[1].textContent=v;c.children[1].style.color=col||'';c.children[2].textContent=i;}
+const fade=(w,k,on)=>{w.ui[k].box.style.opacity=on?1:.38;};
+
+// ---------- Chapter 3: DTCs ----------
+{const root=$('#s3'),w={el:root,T:20};
+const hero=root.querySelector('.hero'),[c1,c2]=root.querySelectorAll('.pl'),cb=root.querySelector('.bits');
+controls(root.querySelector('.cbox'),w,[
+ {k:'pat',label:'Fault',seg:[['glitch','Glitch in cycle 2'],['two','Cycles 2–3, then fixed'],['perm','From cycle 2 on']],v:'two'},
+ {k:'up',label:'FDC step per failed test (20 ms)',min:4,max:64,step:1,v:16,fmt:v=>'+'+v},
+ {k:'dn',label:'FDC step per passed test',min:1,max:32,step:1,v:8,fmt:v=>'−'+v},
+ {k:'conf',label:'Confirm after',min:1,max:3,step:1,v:2,fmt:v=>v+' failed cycle'+(v>1?'s':'')},
+ {k:'age',label:'Age out after',min:1,max:5,step:1,v:3,fmt:v=>v+' clean cycle'+(v>1?'s':'')},
+ {k:'clr',label:'Workshop clears (14 FF FF FF)',seg:[['0','Never'],['5','At cycle 5']],v:'0'}]);
+const cs=cards(root.querySelector('.cards'),4);
+const CY=2.7,ON=2.4,NC=8,DT=.02;
+const BN=['TF','TFTOC','PEND','CONF','TNCSLC','TFSLC','TNCTOC','WIR'];
+const BL=['test failed','failed this cycle','pending','confirmed','not tested since clear','failed since clear','not tested this cycle','warning lamp'];
+const BC=()=>[C.neg,C.neg,C.wait,C.neg,'#8a929c',C.pci,'#8a929c',C.lamp];
+const fault=(p,c,u)=>p==='glitch'?(c===2&&u>=.4&&u<.4+5*DT/ON):p==='two'?((c===2||c===3)&&u>=.3):(c>=2&&u>=.3);
+w.compute=function(){const P=w.p,N=Math.round(NC*CY/DT);let st=0x50,fdc=0,fc=0,ag=0,pc=0,po=false,ft=false;
+ const d={t:[],f:[],fdc:[],st:[],c:[],on:[],fc:[],ag:[],ev:[]};
+ for(let i=0;i<N;i++){const t=i*DT,c=Math.floor(t/CY)+1,u=(t-(c-1)*CY)/ON,on=u<1;
+  if(c!==pc){if(P.clr==='5'&&c===5){st=0x50;fc=0;ag=0;d.ev.push([t,'clear',c]);}st=(st&~0x02)|0x40;fdc=0;ft=false;pc=c;}
+  let f=NaN;
+  if(on){f=fault(P.pat,c,u)?1:0;
+   if(f){fdc=Math.min(127,(fdc<0?0:fdc)+P.up);if(fdc>=127){if(!ft){ft=true;fc++;d.ev.push([t,'fail',c]);}st=(st|0x27)&~0x50;ag=0;if(fc>=P.conf){if(!(st&8))d.ev.push([t,'confirm',c]);st|=0x88;}}}
+   else{fdc=Math.max(-128,fdc-P.dn);if(fdc<=-128)st&=~0x51;}}
+  else if(po){if(!ft&&!(st&0x40)){st&=~0x84;fc=0;if(st&8){ag++;if(ag>=P.age){st&=~0x08;ag=0;d.ev.push([t,'aged',c]);}}}}
+  po=on;d.t.push(t);d.f.push(f);d.fdc.push(on?fdc:NaN);d.st.push(st);d.c.push(c);d.on.push(on);d.fc.push(fc);d.ag.push(ag);}
+ w.d=d;w.T=N*DT-DT;
+ const e=k=>d.ev.find(x=>x[1]===k);
+ sc(cs[0],'Fault must last',Math.ceil(127/P.up)*20+' ms','before the FDC reaches +127 and it counts as failed.',C.pci);
+ sc(cs[1],'Pending',e('fail')?'cycle '+e('fail')[2]:'never',e('fail')?'Stored, but no lamp yet.':'The glitch was filtered.',C.wait);
+ sc(cs[2],'Confirmed',e('confirm')?'cycle '+e('confirm')[2]:'never',e('confirm')?'Lamp on; the workshop reads it with 19 02 08.':'Needs '+P.conf+' failed cycle'+(P.conf>1?'s':'')+' in a row.',C.neg);
+ sc(cs[3],'Gone',e('clear')?'cleared, cycle 5':e('aged')?'aged, end of cycle '+e('aged')[2]:'—',e('clear')?'Status 0x50: not tested since clear.':e('aged')?P.age+' clean cycles in a row.':'The DTC is still stored.',C.pos);};
+w.draw=function(tp){const d=w.d,i=clamp(Math.round(tp/DT),0,d.t.length-1),st=d.st[i],fdc=d.fdc[i],c=d.c[i],on=d.on[i];
+ {const {g,w:Wd,h:H}=fit(hero);const bc=BC();
+  label(g,8,6,'Drive cycle '+c+(on?' · ignition on':' · ignition off'),C.ink,'600 14px '+FONT);
+  // lamp
+  const lx=Wd-26,ly=18,lit=st&0x80;g.fillStyle=lit?C.lamp:'#e6e8ec';g.beginPath();g.arc(lx,ly,13,0,7);g.fill();label(g,lx,ly-9,'!',lit?'#fff':'#a3a9b3','700 16px '+FONT,'center');
+  label(g,8,34,'Status byte',C.mut,'13px '+FONT);label(g,90,28,'0x'+hx(st),C.pci,'600 26px '+MONO);
+  const cw=(Wd-16)/8,ch=38,y0=70;
+  for(let b=7;b>=0;b--){const x=8+(7-b)*cw,set=(st>>b)&1;label(g,x+cw/2,y0,'bit '+b,'#8a929c','10px '+FONT,'center');g.fillStyle=set?bc[b]:'#eef0f3';rr(g,x+2,y0+14,cw-4,ch,6);g.fill();label(g,x+cw/2,y0+22,set?'1':'0',set?'#fff':'#a3a9b3','600 18px '+MONO,'center');
+   g.font='600 '+(cw<52?9:11)+'px '+FONT;g.fillStyle=set?bc[b]:'#8a929c';g.textAlign='center';g.fillText(BN[b],x+cw/2,y0+ch+18);}
+  let y=y0+ch+38;const on1=BL.filter((_,b)=>(st>>b)&1);g.font='13px '+FONT;g.fillStyle=C.ink;g.textAlign='left';g.textBaseline='top';y+=wrap(g,on1.length?'Set: '+on1.join(' · '):'All clear: tested and passed.',8,y,Wd-16,17)+12;
+  // FDC gauge
+  const bw=Wd-16,X=v=>8+(v+128)/255*bw,v=fdc===fdc?fdc:d.fdc[Math.max(0,i-1)];
+  label(g,8,y,'Fault detection counter: '+(fdc===fdc?fdc:'held'),C.pci,'600 13px '+FONT);y+=20;
+  g.fillStyle='#e6e8ec';rr(g,8,y,bw,14,7);g.fill();if(v===v&&v!==0){g.fillStyle=v>0?C.neg:C.pos;const a=X(0),b=X(v);g.fillRect(Math.min(a,b),y,Math.abs(b-a),14);}
+  g.fillStyle=C.ink;g.fillRect(X(0)-1,y-3,2,20);label(g,8,y+18,'−128 passed',C.pos,'11px '+FONT);label(g,X(0),y+18,'0','#8a929c','11px '+FONT,'center');label(g,8+bw,y+18,'+127 failed',C.neg,'11px '+FONT,'right');
+  y+=44;label(g,8,y,'Workshop asks 19 02 08 (confirmed DTCs):',C.ink,'600 13px '+FONT);y+=20;
+  const rb=st&8?[0x59,0x02,0xFF,0x01,0x23,0x45,st]:[0x59,0x02,0xFF],rk=st&8?['pos','data','data','neg','neg','neg','pci']:['pos','data','data'];const cw2=Math.min(36,(Wd-16)/7);cellRow(g,8,y,rb,rk,cw2,Math.min(30,cw2));
+  label(g,8+rb.length*cw2+8,y+8,st&8?'DTC 01 23 45 + status':'no confirmed DTC',st&8?C.neg:C.mut,'12px '+FONT);}
+ const cyc=(g,X,Y,T,ph)=>{for(let k=0;k<NC;k++){const a=X(k*CY+ON),b=X((k+1)*CY);g.fillStyle='#eceef1';g.fillRect(a,T,b-a,ph);g.fillStyle='#8a929c';g.font='10px '+FONT;g.textAlign='center';g.textBaseline='bottom';g.fillText('c'+(k+1),(X(k*CY)+a)/2,T+ph-2);}
+  for(const e of d.ev)if(e[1]==='clear'){const x=X(e[0]);g.strokeStyle=C.pos;g.lineWidth=2;g.beginPath();g.moveTo(x,T);g.lineTo(x,T+ph);g.stroke();}};
+ plot(c1,{t:d.t,t1:w.T,y0:-.15,y1:1.4,play:tp,xlab:false,yticks:[0,1],under:cyc,series:[{y:d.f,c:C.neg,step:1,w:2}],labels:[['monitor: 1 = fault seen',C.neg]]});
+ plot(c2,{t:d.t,t1:w.T,y0:-150,y1:150,play:tp,xlab:false,yticks:[-128,0,127],under:cyc,series:[{y:d.fdc,c:C.pci,w:1.8}],labels:[['FDC',C.pci]],
+  extra:(g,X,Y)=>{g.setLineDash([4,3]);g.strokeStyle=C.neg;g.beginPath();g.moveTo(0,Y(127));g.lineTo(4000,Y(127));g.stroke();g.strokeStyle=C.pos;g.beginPath();g.moveTo(0,Y(-128));g.lineTo(4000,Y(-128));g.stroke();g.setLineDash([]);}});
+ {const {g,w:Wd,h:H}=fit(cb);const L0=44,pw=Wd-L0-10,X=t=>L0+t/w.T*pw,rows=[[0,'TF'],[2,'PEND'],[3,'CONF'],[7,'WIR']],rh=(H-30)/4,bc=BC();
+  cyc(g,X,Y=>0,4,H-26);
+  rows.forEach(([b,nm],r)=>{const y=6+r*rh;label(g,L0-4,y+rh/2-7,nm,bc[b],'600 11px '+FONT,'right');g.strokeStyle='#d5d9de';g.lineWidth=1;g.beginPath();g.moveTo(L0,y+rh-3);g.lineTo(L0+pw,y+rh-3);g.stroke();
+   let a=null;const n=d.t.length;for(let j=0;j<=n;j++){const s=j<n&&((d.st[j]>>b)&1);if(s&&a===null)a=j;if(!s&&a!==null){const x0=X(d.t[a]),x1=X(d.t[j-1]);g.fillStyle=bc[b];g.globalAlpha=d.t[a]<=tp?1:.2;g.fillRect(x0,y+3,Math.max(1,x1-x0),rh-8);if(d.t[j-1]>tp&&d.t[a]<=tp){g.globalAlpha=.75;g.fillStyle='#fff';g.fillRect(X(tp),y+3,x1-X(tp),rh-8);}g.globalAlpha=1;a=null;}}});
+  const ts=ticks(0,w.T,pw<360?4:7);g.font='11px '+FONT;g.fillStyle='#7d858f';g.textAlign='center';g.textBaseline='top';ts.forEach((v,j)=>g.fillText(fnum(v)+(j===ts.length-1?' s':''),X(v),H-18));
+  const px=X(tp);g.strokeStyle='rgba(31,35,40,.35)';g.beginPath();g.moveTo(px,4);g.lineTo(px,H-22);g.stroke();}};
+widget(w);
+presets(root.querySelector('.pbox'),w,[
+ ['Pending → confirmed',{pat:'perm',up:16,dn:8,conf:2,age:3,clr:'0'},'Fails in cycle 2: pending. Fails again in cycle 3: confirmed, lamp on.'],
+ ['Glitch',{pat:'glitch',up:16,dn:8,conf:2,age:3,clr:'0'},'A 100 ms spike lifts the counter to 80, not 127. Debouncing filters it: no DTC.'],
+ ['Aging',{pat:'two',up:16,dn:8,conf:2,age:3,clr:'0'},'Repaired after cycle 3. Pending and lamp clear after one clean cycle; confirmed ages out after 3.'],
+ ['Clear with 14',{pat:'two',up:16,dn:8,conf:2,age:3,clr:'5'},'14 FF FF FF before cycle 5 wipes it: status 0x50, then 0x00 once the test passes.']]);
+}
+
+// ---------- Chapter 4: flashing ----------
+{const root=$('#s4'),w={el:root,T:20};
+const hero=root.querySelector('.hero'),mm=root.querySelector('.mm');
+controls(root.querySelector('.cbox'),w,[
+ {k:'kb',label:'Application size',min:16,max:1024,log:true,v:128,fmt:v=>Math.round(v)+' KB'},
+ {k:'bus',label:'Bus',seg:[['can','CAN 500 kbit/s'],['fd','CAN FD 2 Mbit/s']],v:'can'},
+ {k:'mbl',label:'Max block length (answer to 34)',seg:[['258','0x102'],['1026','0x402'],['4095','0xFFF']],v:'4095'},
+ {k:'fail',label:'What goes wrong',seg:[['none','Nothing'],['key','Wrong key'],['power','Power loss'],['crc','Bad checksum']],v:'none'}]);
+const cs=cards(root.querySelector('.cards'),4);
+const CH=['10 03','85 02','10 02','27 01','27 02','31 erase','34','36 …','37','31 check','11 01'];
+w.compute=function(){const P=w.p,kb=Math.round(P.kb),size=kb*1024,mbl=+P.mbl,fd=P.bus==='fd',tf=fd?.00033:.00023,per=mbl-2,nb=Math.ceil(size/per);
+ const fr=m=>m<=(fd?62:7)?1:1+Math.ceil((m-(fd?62:6))/(fd?63:7));
+ const tBlock=(fr(mbl)+2)*tf+.0012+per/1024*.006,tx=nb*tBlock,er=kb*.008,ck=.05+kb*.002;
+ const seed=[0x3A,0x9C,0x51,0xE7],key=P.fail==='key'?[0x12,0x34,0x56,0x78]:[0xB1,0x04,0x7F,0x2C];
+ const A=[0,1,0,0],S=[size>>>24&255,size>>>16&255,size>>>8&255,size&255],ok=P.fail==='none';
+ const p50=[0x00,0x32,0x01,0xF4];
+ const steps=[
+  {name:'Extended session',req:[0x10,0x03],rs:[[[0x50,0x03,...p50],'pos']],rt:.03,note:'Leave Default.'},
+  {name:'Stop storing DTCs',req:[0x85,0x02],rs:[[[0xC5,0x02],'pos']],rt:.02,note:'85 02 = DTC setting off, so the flash does not leave fault codes.'},
+  {name:'Programming session',req:[0x10,0x02],rs:[[[0x50,0x02,...p50],'pos']],rt:.15,note:'The ECU restarts into its bootloader.',boot:1},
+  {name:'Ask for a seed',req:[0x27,0x01],rs:[[[0x67,0x01,...seed],'pos']],rt:.02,note:'The ECU sends a random seed.'},
+  {name:'Send the key',req:[0x27,0x02,...key],rs:[P.fail==='key'?[[0x7F,0x27,0x35],'neg']:[[0x67,0x02],'pos']],rt:.02,note:P.fail==='key'?'7F 27 35 = invalid key. Locked; repeated tries add a delay.':'Key = f(seed, secret). 67 02 = unlocked.'},
+  {name:'Erase',req:[0x31,0x01,0xFF,0x00,...A,...S],rs:[[[0x7F,0x31,0x78],'wait'],[[0x7F,0x31,0x78],'wait'],[[0x71,0x01,0xFF,0x00],'pos']],rt:er,D:2.6,note:'Erasing takes long: 78 = still busy.',erase:1},
+  {name:'Request download',req:[0x34,0x00,0x44,...A,...S],rs:[[[0x74,0x20,mbl>>8,mbl&255],'pos']],rt:.02,note:'44 = 4-byte address, 4-byte size. Answer: blocks up to 0x'+mbl.toString(16).toUpperCase()+' bytes.'},
+  {name:'Transfer data',req:[0x36,0x01],rs:[[[0x76,0x01],'pos']],rt:P.fail==='power'?tx*.45:tx,D:4.6,xfer:1,note:nb+' blocks of '+per+' data bytes, counter 01, 02 …'},
+  {name:'Transfer exit',req:[0x37],rs:[[[0x77],'pos']],rt:.02,note:'All data sent.'},
+  {name:'Check',req:[0x31,0x01,0xFF,0x01],rs:[P.fail==='crc'?[[0x71,0x01,0xFF,0x01,0x01],'crc']:[[0x71,0x01,0xFF,0x01,0x00],'pos']],rt:ck,note:P.fail==='crc'?'Result 01 = checksum wrong. The application is not marked valid.':'Result 00 = checksum and signature OK.',chk:1},
+  {name:'Reset',req:[0x11,0x01],rs:[[[0x51,0x01],'pos']],rt:.5,note:ok?'The new application starts.':'The bootloader finds no valid application and stays.'}];
+ const stop=P.fail==='key'?4:P.fail==='power'?7:99;
+ let t=0,rt=0;steps.forEach((s,i)=>{s.D=s.D||1.25;s.t0=t;s.r0=rt;s.run=i<=stop;if(s.run){t+=s.D;rt+=s.rt;}});
+ w.d={steps,stop,nb,per,mbl,kb,tot:rt,ph:{setup:steps.filter((s,i)=>s.run&&i<5||i===6&&s.run||i===8&&s.run).reduce((a,s)=>a+s.rt,0),erase:steps[5].run?er:0,xfer:steps[7].run?steps[7].rt:0,check:(steps[9].run?ck:0)+(steps[10].run?.5:0)}};w.T=t+.4;
+ const frames=nb*(fr(mbl)+2);
+ sc(cs[0],'Blocks (36)',String(nb),nb>255?'The counter wraps FF → 00 '+Math.floor(nb/256)+'×.':'Counter 01 … '+hx(nb)+'.',C.req);
+ sc(cs[1],'CAN frames',frames.toLocaleString('en'),fr(mbl)+' per block + Flow Control + 76 answer.',C.data);
+ sc(cs[2],'Flash time',fms(rt),stop<99?'Stopped early.':Math.round(kb/tx)+' KB/s during transfer; erase '+fms(er)+'.',C.ink);
+ sc(cs[3],'Result',ok?'new app':P.fail==='key'?'locked':'bootloader',ok?'Checksum OK, reset, application runs.':P.fail==='key'?'Nothing erased; the old application still runs.':'No valid application: the ECU waits in its bootloader for a new flash.',ok?C.pos:C.neg);};
+w.draw=function(tp){const d=w.d,S=d.steps;let k=0;for(let i=0;i<S.length;i++)if(S[i].run&&tp>=S[i].t0)k=i;const s=S[k],u=clamp(tp-s.t0,0,s.D),done=u>=s.D-.05,afterStop=k===d.stop&&done;
+ const nr=s.rs.length,rT=j=>.45+(nr>1?j*(s.D-.9)/(nr-1):0);
+ const xp=s.xfer?clamp((u-.2)/(s.D-.5),0,1)*(d.stop===7?.45:1):0;
+ // ECU state
+ let ecu='Application';if(k>2||(k===2&&u>rT(0)))ecu='Bootloader';if(d.stop===4)ecu='Application';
+ if(d.stop===7&&k===7&&xp>=.45-1e-6&&u>s.D-.6)ecu='Bootloader, no app';if(k===10&&u>rT(0))ecu=w.p.fail==='none'?'New application':'Bootloader, no app';
+ {const {g,w:Wd,h:H}=fit(hero);const cols=Wd<520?4:6,cw=(Wd-16)/cols,chh=26;
+  CH.forEach((t,i)=>{const r=Math.floor(i/cols),c=i%cols,x=8+c*cw,y=6+r*(chh+6);const st=!S[i].run?'skip':i<k||(i===k&&done&&!afterStop)?'done':i===k?(afterStop?'fail':'cur'):'todo';
+   g.fillStyle={skip:'#fff',done:'rgba(21,128,61,.14)',cur:C.ink,fail:C.neg,todo:'#fff'}[st];g.strokeStyle=st==='cur'?C.ink:st==='fail'?C.neg:'#cfd4da';g.lineWidth=1.2;rr(g,x+2,y,cw-4,chh,8);g.fill();g.stroke();
+   g.globalAlpha=st==='skip'?.35:1;label(g,x+cw/2,y+6,i===7?'36 ×'+d.nb:t,st==='cur'||st==='fail'?'#fff':st==='done'?C.pos:C.ink,'600 12px '+MONO,'center');g.globalAlpha=1;});
+  let y=6+Math.ceil(CH.length/cols)*(chh+6)+6;
+  label(g,8,y,(k+1)+'. '+s.name,C.ink,'600 15px '+FONT);y+=22;g.font='13px '+FONT;g.fillStyle=C.mut;g.textAlign='left';g.textBaseline='top';y+=wrap(g,s.note,8,y,Wd-16,17)+8;
+  const nw=Math.min(120,Wd*.3),nh=54,xl=6,xr=Wd-6-nw,ny=y;
+  node(g,xl,ny,nw,nh,'Tester','');node(g,xr,ny,nw,nh,'ECU',ecu,ecu==='Application'||ecu==='New application'?C.pos:ecu==='Bootloader'?C.pci:C.neg);
+  g.strokeStyle='#d5d9de';g.lineWidth=1;g.setLineDash([4,4]);g.beginPath();g.moveTo(xl+nw,ny+16);g.lineTo(xr,ny+16);g.moveTo(xl+nw,ny+40);g.lineTo(xr,ny+40);g.stroke();g.setLineDash([]);
+  const a=xl+nw+30,b=xr-30;let req=s.req,rsp=null,rk='pos';
+  if(s.xfer){const bi=Math.max(1,Math.ceil(xp*d.nb)),ctr=bi&255;req=[0x36,ctr,...Array.from({length:10},(_,j)=>(bi*31+j*17)&255)];rsp=[0x76,ctr];
+   const m=(u*2.2)%1;if(u<s.D-.3&&!(d.stop===7&&xp>=.45-1e-6)){pill(g,a+(b-a)*ease(clamp(m/.5,0,1)),ny+16,'36 '+hx(ctr),C.req);if(m>.55)pill(g,b+(a-b)*ease(clamp((m-.55)/.45,0,1)),ny+40,'76 '+hx(ctr),C.pos);}}
+  else{const m=u/.35;if(m<1)pill(g,a+(b-a)*ease(m),ny+16,hexs(req.slice(0,2)),C.req);
+   for(let j=0;j<nr;j++){const t0=rT(j);if(u>=t0){rsp=s.rs[j][0];rk=s.rs[j][1];const mm=(u-t0)/.35;if(mm<1)pill(g,b+(a-b)*ease(mm),ny+40,hexs(rsp.slice(0,3)),KC()[rk==='crc'?'pos':rk]);}}}
+  y=ny+nh+12;const cw2=Math.min(32,(Wd-16)/12),c2=Math.min(28,cw2);
+  label(g,8,y,'Request',C.req,'600 13px '+FONT);y+=18;let [rb,rkk]=trunc(req,msgKinds(req,'req'),12);if(s.xfer)rkk=rkk.map((x,i)=>i===1?'pci':x);cellRow(g,8,y,rb,rkk,cw2,c2);y+=c2+8;
+  label(g,8,y,'Response',C.ink,'600 13px '+FONT);y+=18;
+  if(rsp){let kk=rk==='crc'?rsp.map((_,i)=>i===0?'pos':i===4?'neg':'data'):msgKinds(rsp,rk);if(s.xfer)kk=['pos','pci'];const [b2,k2]=trunc(rsp,kk,12);cellRow(g,8,y,b2,k2,cw2,c2);}
+  else label(g,8,y+6,s.xfer&&d.stop===7&&xp>=.45-1e-6?'— power lost, no answer —':'…',s.xfer?C.neg:C.mut,'13px '+FONT);}
+ {const {g,w:Wd,h:H}=fit(mm);const cols=16,rowsN=6,cw=(Wd-16)/cols,ch=Math.min(26,cw*.9);
+  label(g,8,6,'Application flash · '+d.kb+' KB',C.ink,'600 14px '+FONT);
+  // states
+  const ei=5,xi=7,ci=9;let erased=k>ei?1:k===ei?clamp((u-.3)/(s.D-.6),0,1):0;if(!S[ei].run)erased=0;
+  let written=k>xi?(d.stop===7?.45:1):k===xi?xp:0;const chkDone=k>ci||(k===ci&&u>rT(0));
+  const n=cols*rowsN;for(let j=0;j<n;j++){const r=Math.floor(j/cols),c=j%cols,x=8+c*cw,y=30+r*ch,f=j/n;let col='#b7c3d3',dash=false;
+   if(f<erased){col='#fff';dash=true;}if(f<written){col=C.req;dash=false;if(chkDone)col=w.p.fail==='crc'?C.neg:C.pos;}
+   g.fillStyle=col;rr(g,x+1.5,y+1.5,cw-3,ch-3,3);g.fill();if(dash){g.strokeStyle='#c3c9d1';g.lineWidth=1;g.stroke();}}
+  let y=30+rowsN*ch+10;g.font='600 12px '+FONT;g.textBaseline='top';g.textAlign='left';let lx=8;
+  for(const [t,cl] of[['old application','#8ea3bd'],['erased','#8a929c'],['written',C.req],[w.p.fail==='crc'?'checksum bad':'verified',w.p.fail==='crc'?C.neg:C.pos]]){g.fillStyle=cl;g.fillText(t,lx,y);lx+=g.measureText(t).width+14;}
+  y+=28;label(g,8,y,'Real time: '+fms(d.tot)+(d.stop<99?' (stopped)':''),C.ink,'600 14px '+FONT);y+=24;
+  const segs=[['setup',d.ph.setup,'#8a929c'],['erase',d.ph.erase,C.wait],['transfer',d.ph.xfer,C.req],['check + reset',d.ph.check,C.pos]],bw=Wd-16;let x=8;
+  for(const [nm,v,cl] of segs){const ww=bw*v/d.tot;if(ww<=0)continue;g.fillStyle=cl;g.fillRect(x,y,ww,22);x+=ww;}
+  // real-time marker
+  const rnow=s.r0+(s.xfer?xp/(d.stop===7?.45:1):clamp(u/s.D,0,1))*s.rt;const mx=8+bw*clamp(rnow/d.tot,0,1);g.fillStyle=C.ink;g.beginPath();g.moveTo(mx,y-2);g.lineTo(mx-6,y-10);g.lineTo(mx+6,y-10);g.fill();g.fillRect(mx-1,y-2,2,26);
+  y+=32;for(const [nm,v,cl] of segs){if(v<=0)continue;label(g,8,y,nm,cl,'600 13px '+FONT);label(g,8+bw,y,fms(v)+' · '+Math.round(100*v/d.tot)+' %',C.ink,'13px '+MONO,'right');y+=20;}}};
+widget(w);
+presets(root.querySelector('.pbox'),w,[
+ ['Normal flash',{kb:128,bus:'can',mbl:'4095',fail:'none'},'128 KB over classic CAN: the 36 blocks take most of the time.'],
+ ['CAN FD',{kb:128,bus:'fd',mbl:'4095',fail:'none'},'Same image over CAN FD: the transfer gets about 3× faster; erase and flash writing stay the same.'],
+ ['Wrong key',{kb:128,bus:'can',mbl:'4095',fail:'key'},'27 02 with a wrong key: 7F 27 35. Nothing is erased, the ECU stays locked.'],
+ ['Power loss',{kb:128,bus:'can',mbl:'4095',fail:'power'},'Supply drops mid-transfer. The bootloader sees no valid application and waits for a new flash.'],
+ ['Bad checksum',{kb:128,bus:'can',mbl:'4095',fail:'crc'},'31 01 FF 01 reports an error: the application is never marked valid, so the bootloader stays in charge.']]);
+}
+
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let playing=!reduce,speed=1,last=performance.now();
+$('#play').textContent=playing?'Pause':'Play';
+$('#play').onclick=()=>{playing=!playing;$('#play').textContent=playing?'Pause':'Play';};
+document.querySelectorAll('#slow button').forEach(b=>b.onclick=()=>{speed=+b.dataset.v;document.querySelectorAll('#slow button').forEach(x=>x.classList.toggle('on',x===b));});
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(playing)clock+=dt*speed;
+ for(const w of W){if(!w.visible)continue;let tp;if(!playing&&clock===0)tp=w.T;else{const per=w.T+1.2;tp=Math.min(Math.max(0,clock-w.t0)%per,w.T);}try{w.draw(tp);}catch(e){console.error(e);}}
+ requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+
+}
+</script>
+</body>
+</html>

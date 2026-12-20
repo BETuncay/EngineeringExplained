@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CAN bus 1: Bus and bit timing</title>
+<meta name="claude:search" content="Interactive explainer on CAN bus, part 1 of 3: bus and arbitration (dominant beats recessive, lowest ID wins) and bit timing (sample point, round trip, bus length vs bit rate).">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#16191d;--muted:#5b6470;--mut:#5b6470;--line:#e3e6ea;--card:#f5f6f8;--head:#1d2126;--vec:#7b3fe4;--A:#1f6fd1;--B:#d9711c;--C:#0b7d64;--err:#d62839;--ok:#15803d;--warn:#b97f00;--dom:#7b3fe4;--rec:#c9ced6;--data:#1f6fd1;--fast:#0b7d64}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+h1,h2,h3{line-height:1.08;margin:0 0 .4em;font-weight:600}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:19px}
+.c-A{color:var(--A);font-weight:600}.c-B{color:var(--B);font-weight:600}.c-C{color:var(--C);font-weight:600}.c-err{color:var(--err);font-weight:600}.c-dom{color:var(--dom);font-weight:600}.c-ok{color:var(--ok);font-weight:600}.c-warn{color:var(--warn);font-weight:600}.c-data{color:var(--data);font-weight:600}.c-fast{color:var(--fast);font-weight:600}
+header{background:var(--head);color:#eef1f4;padding:30px 0 26px}
+header h1{font-size:clamp(32px,4.6vw,50px);margin-bottom:.25em}
+header p{margin:0 0 10px;color:#b9c0c8}
+.toc{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px}.toc a{color:#eef1f4}
+.series{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:14px;color:#9aa3ae;margin:0 0 14px}.series a{color:#cdb8ff}.series b{color:#fff;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:13px;color:var(--mut);padding-top:10px;padding-bottom:2px}.legend b{font-weight:600}
+#play{font:600 14px "IBM Plex Sans",sans-serif;border:0;background:var(--ink);color:#fff;border-radius:10px;padding:0 14px;min-height:36px;cursor:pointer}
+.chap{font-size:15px;color:var(--mut);margin:0 0 6px}
+.mem{font-style:italic;color:var(--vec)!important}
+section{padding:44px 0;border-top:1px solid var(--line)}
+.lead{color:#3d444d;max-width:860px;margin:0 0 16px;font-size:17px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:16px;align-items:start}
+.grid2.eq{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:860px){.grid2,.grid2.eq{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border-radius:14px;padding:10px}
+canvas{display:block;width:100%}
+.cap{font-size:13px;color:var(--muted);margin:4px 4px 0}
+.ctrls{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px 22px;margin-top:14px}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--muted)}
+.ctl output{font:500 14px 'IBM Plex Mono',monospace;color:var(--ink);white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--vec);height:32px;margin:2px 0}
+input[type=range]:focus-visible,button:focus-visible{outline:3px solid var(--vec);outline-offset:2px}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid #cfd4da;border-radius:9px;overflow:hidden;margin-top:4px}
+.seg button{border:0;border-right:1px solid #e1e4e8;background:#fff;color:var(--ink);padding:7px 11px;font:500 14px 'IBM Plex Sans',sans-serif;cursor:pointer;min-height:36px}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--ink);color:#fff}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 6px}
+.presets button{border:1px solid #cfd4da;background:#fff;border-radius:999px;padding:7px 14px;font:500 14px 'IBM Plex Sans',sans-serif;cursor:pointer;min-height:38px;color:var(--ink)}
+.presets button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pdesc{margin:0 0 12px;color:#3d444d;font-size:15px;min-height:1.5em}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:18px}
+.card{border-radius:12px;padding:12px 14px;background:var(--bg);border:1px solid var(--line)}
+.card .k{font-size:13px;color:var(--muted)}
+.card .v{font:600 clamp(22px,2.6vw,30px)/1.2 'IBM Plex Mono',monospace;margin:2px 0 4px}
+.card .i{font-size:14px;line-height:1.4}
+.explain{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:22px;margin-top:20px}
+@media(max-width:860px){.explain{grid-template-columns:minmax(0,1fr)}}
+ol.how{margin:6px 0;padding-left:22px}ol.how li{margin:4px 0}
+.formula{background:#f1ecfd;border-radius:10px;padding:12px 14px;font:15px/1.75 'IBM Plex Mono',monospace;overflow-x:auto;white-space:nowrap}
+.small{font-size:14px;color:var(--muted)}
+.btn{border:1px solid #cfd4da;background:#fff;border-radius:9px;padding:7px 14px;font:500 14px 'IBM Plex Sans',sans-serif;cursor:pointer;min-height:36px;color:var(--ink)}
+.cheat{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:10px}.cheat>div{background:var(--card);border-radius:12px;padding:14px 16px}.cheat h3{margin:0 0 4px}.cheat p{margin:4px 0 0;font-size:15px}
+footer{padding:18px 20px 40px;font-size:13px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div id="pal" hidden><span data-c="ink" style="color:var(--ink)"></span><span data-c="mut" style="color:var(--mut)"></span><span data-c="line" style="color:var(--line)"></span><span data-c="dom" style="color:var(--dom)"></span><span data-c="rec" style="color:var(--rec)"></span><span data-c="A" style="color:var(--A)"></span><span data-c="B" style="color:var(--B)"></span><span data-c="C" style="color:var(--C)"></span><span data-c="err" style="color:var(--err)"></span><span data-c="ok" style="color:var(--ok)"></span><span data-c="warn" style="color:var(--warn)"></span><span data-c="data" style="color:var(--data)"></span><span data-c="fast" style="color:var(--fast)"></span></div>
+<header><div class="wrap">
+<nav class="series" aria-label="Series"><a href="../index.html">All topics</a> <span>·</span> <b aria-current="page">1 · Bus and bit timing</b> <span>→</span> <a href="02_CAN_FD_and_Errors.html">2 · CAN FD and errors</a> <span>→</span> <a href="03_Signals_to_Messages.html">3 · Signals to messages</a></nav>
+<h1>Bus and bit timing</h1>
+<p>Watch the bits, change the IDs.</p>
+<nav class="toc"><a href="#s1">1 · Bus and arbitration</a><a href="#s2">2 · Bit timing</a><a href="#cheat">Cheat sheet</a><a href="02_CAN_FD_and_Errors.html">Next: 2 · CAN FD and errors →</a></nav>
+</div></header>
+<div class="wrap legend"><b style="color:var(--A)">Node A</b><b style="color:var(--B)">Node B</b><b style="color:var(--C)">Node C</b><b style="color:var(--dom)">violet = dominant 0 / sample point</b><b style="color:var(--err)">red = lost / too late</b><button id="play" type="button">Pause</button><div class="seg" id="slow"><button type="button" data-v="1" class="on">1×</button><button type="button" data-v=".4">0.4×</button><button type="button" data-v=".15">0.15×</button></div></div>
+<section id="s1"><div class="wrap">
+<p class="chap">Chapter 1</p>
+<h2>Bus and arbitration: lowest ID wins</h2>
+<p class="lead">Three nodes start sending at the same moment. A <span class="c-dom">dominant 0</span> overwrites a recessive 1. Who sends a 1 but reads back a 0 stops.</p>
+<div class="pbox"></div>
+<div class="grid2">
+<div class="panel"><canvas class="topo" style="height:290px"></canvas><p class="cap">Two wires, 120 Ω at each end. <span class="c-dom">Wires spread</span> = dominant, together = recessive.</p></div>
+<div class="panel"><canvas class="lanes" style="height:290px"></canvas><p class="cap">ID sent MSB first. Red × = the bit where a node lost.</p></div>
+</div>
+<div class="cbox"></div>
+<div class="cards"></div>
+<div class="explain">
+<div><ol class="how"><li>All nodes send SOF + ID, bit by bit, and read the bus back.</li><li>0 is dominant: one 0 pulls the whole bus to 0.</li><li>Sent 1, read 0 → lost. Stop and listen.</li><li>The winner's frame is untouched. Losers retry later.</li></ol></div>
+<div><div class="formula">bus = A AND B AND C&nbsp;&nbsp;&nbsp;(0 = dominant)<br>dominant:&nbsp;&nbsp;CAN_H ≈ 3.5 V, CAN_L ≈ 1.5 V<br>recessive: CAN_H = CAN_L ≈ 2.5 V</div></div>
+</div>
+</div></section>
+
+<section id="s2"><div class="wrap">
+<p class="chap">Chapter 2</p>
+<h2>Bit timing: sample point vs bus length</h2>
+<p class="lead">During arbitration the far node's bit has to come back <b>before</b> the <span class="c-dom">sample point</span>. Long bus = long round trip = slower bit rate.</p>
+<div class="pbox"></div>
+<div class="grid2">
+<div class="panel"><canvas class="len" style="height:300px"></canvas><p class="cap">Maximum length vs bit rate for this sample point. Dot = your setting.</p></div>
+<div class="panel"><canvas class="tim" style="height:300px"></canvas><p class="cap">One bit time, 16 time quanta (tq). Edge travels A → B and back, slowed down a lot.</p></div>
+</div>
+<div class="cbox"></div>
+<div class="cards"></div>
+<div class="explain">
+<div><ol class="how"><li>One bit = Sync + Prop/Phase1 + Phase2, counted in tq.</li><li>Each node reads the bit at the sample point.</li><li><span class="c-A">A</span>'s edge reaches <span class="c-B">B</span>; B's bit comes back to A.</li><li>Round trip must end before A samples.</li></ol></div>
+<div><div class="formula">t_bit = 1 / bit rate<br>2 · (L · 5 ns/m + t_node) &lt; SP · t_bit<br>L_max = (SP · t_bit / 2 − t_node) / 5 ns/m</div><p class="small">t_node = 230 ns per pass (controller + transceiver), illustrative. Typical SP: 75–87.5 %.</p></div>
+</div>
+</div></section>
+
+<section id="cheat"><div class="wrap"><h2>Cheat sheet</h2><div class="cheat">
+<div><h3>Dominant 0</h3><p>One 0 beats any number of 1s. The bus is a wired AND.</p><p class="mem">Zero is loud.</p></div>
+<div><h3>Arbitration</h3><p>Lowest ID wins, without destroying the winner's frame. Losers retry.</p><p class="mem">Low ID, high priority.</p></div>
+<div><h3>Sample point</h3><p>Where in the bit the bus is read. Late enough for the round trip, early enough for resync.</p><p class="mem">Read near the end.</p></div>
+<div><h3>Length × rate</h3><p>1 Mbit/s ≈ 40 m, 500 kbit/s ≈ 100 m, 125 kbit/s ≈ 500 m.</p><p class="mem">Twice the speed, half the cable.</p></div>
+</div><p style="margin-top:26px">Next: <a href="02_CAN_FD_and_Errors.html" style="color:var(--vec)">2 · CAN FD and errors →</a></p></div></section>
+
+<footer class="wrap">Simplified model, illustrative values: 5 ns/m cable delay, 230 ns per node pass, 16 tq per bit, no bit stuffing shown. Length limits are rules of thumb; the transceiver datasheet and the bit-timing settings decide.</footer>
+<script>
+{
+'use strict';
+const $=s=>document.querySelector(s);
+const FONT="'IBM Plex Sans', system-ui, sans-serif",MONO="'IBM Plex Mono', monospace";
+const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+const C={};
+document.querySelectorAll('#pal span').forEach(s=>C[s.dataset.c]=getComputedStyle(s).color);
+const fnum=v=>String(+(+v).toPrecision(3));
+const hex=(v,n)=>'0x'+v.toString(16).toUpperCase().padStart(n,'0');
+function fit(cv){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1,w=Math.max(1,Math.round(r.width*d)),h=Math.max(1,Math.round(r.height*d));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,r.width,r.height);return{g,w:r.width,h:r.height};}
+function txt(g,s,x,y,col,o={}){g.font=(o.b===false?'':'600 ')+(o.s||12)+'px '+(o.mono?MONO:FONT);g.fillStyle=col;g.textAlign=o.a||'left';g.textBaseline=o.bl||'middle';g.fillText(s,x,y);}
+function rrect(g,x,y,w,h,r){g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h);}
+function ticks(a,b,n){if(!(b>a))return[a];const s0=(b-a)/n,m=Math.pow(10,Math.floor(Math.log10(s0))),f=s0/m,s=(f<1.5?1:f<3?2:f<7?5:10)*m,o=[];for(let v=Math.ceil(a/s-1e-9)*s;v<=b+1e-9*s;v+=s)o.push(Math.abs(v)<s*1e-6?0:v);return o;}
+
+const W=[];
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.target._w)e.target._w.visible=e.isIntersecting;}),{rootMargin:'150px'});
+function widget(w){W.push(w);w.visible=false;w.el._w=w;io.observe(w.el);if(w.compute)w.compute();}
+function ui(w,k,fromInput){const u=w.ui[k],v=w.p[k];if(u.seg){u.seg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===String(v)));return;}
+ if(!fromInput)u.inp.value=u.d.log?1000*Math.log(v/u.d.min)/Math.log(u.d.max/u.d.min):v;u.out.textContent=u.d.fmt?u.d.fmt(v):String(v);}
+function controls(host,w,defs){const box=document.createElement('div');box.className='ctrls';host.appendChild(box);w.p=w.p||{};w.ui=w.ui||{};
+ for(const d of defs){const c=document.createElement('div');c.className='ctl';w.p[d.k]=d.v;
+  if(d.seg){c.innerHTML='<label><span></span></label><div class="seg"></div>';c.querySelector('span').textContent=d.label;const sg=c.querySelector('.seg');
+   for(const [v,t] of d.seg){const b=document.createElement('button');b.type='button';b.textContent=t;b.dataset.v=v;b.onclick=()=>{w.p[d.k]=typeof d.v==='number'?+v:v;ui(w,d.k);w.compute&&w.compute();};sg.appendChild(b);}
+   w.ui[d.k]={seg:sg,d,box:c};}
+  else{c.innerHTML='<label><span></span><output></output></label><input type="range">';c.querySelector('span').textContent=d.label;const inp=c.querySelector('input');
+   if(d.log){inp.min=0;inp.max=1000;inp.step=1;}else{inp.min=d.min;inp.max=d.max;inp.step=d.step;}
+   inp.setAttribute('aria-label',d.label);
+   inp.oninput=()=>{let v=d.log?d.min*Math.pow(d.max/d.min,inp.value/1000):+inp.value;if(d.log&&d.round)v=Math.round(v);w.p[d.k]=v;ui(w,d.k,true);w.compute&&w.compute();};
+   w.ui[d.k]={inp,out:c.querySelector('output'),d,box:c};}
+  box.appendChild(c);ui(w,d.k);}
+ w.set=vals=>{Object.assign(w.p,vals);for(const k in w.ui)ui(w,k);w.compute&&w.compute();w.reset&&w.reset();};}
+function presets(host,w,list){const bar=document.createElement('div');bar.className='presets';const desc=document.createElement('p');desc.className='pdesc';host.appendChild(bar);host.appendChild(desc);
+ list.forEach((p,j)=>{const b=document.createElement('button');b.type='button';b.textContent=p[0];if(!j)b.classList.add('on');b.onclick=()=>{bar.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');desc.textContent=p[2];w.set(p[1]);};bar.appendChild(b);});
+ desc.textContent=list[0][2];}
+function cards(host,n){const out=[];for(let i=0;i<n;i++){const c=document.createElement('div');c.className='card';c.innerHTML='<div class="k"></div><div class="v"></div><div class="i"></div>';host.appendChild(c);out.push(c);}return out;}
+function sc(c,k,v,i,col){c.children[0].textContent=k;c.children[1].textContent=v;c.children[1].style.color=col||'';c.children[2].textContent=i;}
+
+const NODES=['A','B','C'];
+const bitName=k=>k===0?'SOF':k===12?'RTR':'ID'+(11-k);
+// ---------- Chapter 1: arbitration ----------
+{
+const root=$('#s1'),w={el:root};
+const topo=root.querySelector('.topo'),lanes=root.querySelector('.lanes');
+const S={t:0};const BPS=2.6,NB=13,ND=4,CYC=NB+ND+3;
+controls(root.querySelector('.cbox'),w,[
+ {k:'a',label:'Node A ID',min:0,max:2047,step:1,v:0x123,fmt:v=>hex(v,3)},
+ {k:'b',label:'Node B ID',min:0,max:2047,step:1,v:0x2A0,fmt:v=>hex(v,3)},
+ {k:'c',label:'Node C ID',min:0,max:2047,step:1,v:0x125,fmt:v=>hex(v,3)}]);
+presets(root.querySelector('.pbox'),w,[
+ ['Lowest ID wins',{a:0x123,b:0x2A0,c:0x125},'B drops out at ID9. A and C stay together until ID2, where A sends 0 and C sends 1.'],
+ ['Close race',{a:0x65B,b:0x65A,c:0x658},'Identical until ID1: C (0x658) sends 0 there, A and B both send 1 and drop out.'],
+ ['Top priority 0x000',{a:0x7FF,b:0x000,c:0x400},'An all-zero ID wins at the first ID bit. 0x7FF is the lowest priority there is.'],
+ ['Motor ECU',{a:0x100,b:0x101,c:0x700},'Speed command 0x100 beats status 0x101 and a diagnostic request 0x700.']]);
+const cs=cards(root.querySelector('.cards'),3);
+w.reset=()=>{S.t=0;};
+w.compute=function(){const ids=[w.p.a,w.p.b,w.p.c];
+ const bitsOf=id=>{const b=[0];for(let i=10;i>=0;i--)b.push(id>>i&1);b.push(0);return b;};
+ const B=ids.map(bitsOf),sent=[[],[],[]],bus=[],lost=[-1,-1,-1];
+ for(let k=0;k<NB;k++){for(let n=0;n<3;n++)sent[n][k]=lost[n]<0?B[n][k]:1;const v=Math.min(sent[0][k],sent[1][k],sent[2][k]);bus[k]=v;
+  for(let n=0;n<3;n++)if(lost[n]<0&&sent[n][k]===1&&v===0)lost[n]=k;}
+ const win=[0,1,2].filter(n=>lost[n]<0);
+ w.d={ids,sent,bus,lost,win};w.dirty=true;};
+w.step=dt=>{S.t=(S.t+dt*BPS)%CYC;};
+const col=n=>C[NODES[n]];
+w.draw=function(){const d=w.d,k=Math.floor(S.t),inArb=S.t<NB;
+ // topology
+ {const {g,w:W,h:H}=fit(topo);const my=H*.66,x0=14,x1=W-14;
+  const dom=inArb?d.bus[Math.min(k,NB-1)]===0:S.t<NB+ND?true:false;
+  const busBit=S.t<NB+ND?(inArb?d.bus[k]:'data'):'idle';
+  const gap=dom?10:3;g.lineWidth=3;
+  g.strokeStyle=dom?C.dom:C.rec;g.beginPath();g.moveTo(x0+26,my-gap);g.lineTo(x1-26,my-gap);g.stroke();
+  g.strokeStyle=dom?C.dom:C.rec;g.globalAlpha=.6;g.beginPath();g.moveTo(x0+26,my+gap);g.lineTo(x1-26,my+gap);g.stroke();g.globalAlpha=1;
+  txt(g,'CAN_H',x1-30,my-gap-9,C.mut,{s:11,a:'right'});txt(g,'CAN_L',x1-30,my+gap+10,C.mut,{s:11,a:'right'});
+  for(const x of[x0,x1-24]){g.fillStyle='#fff';g.strokeStyle=C.mut;g.lineWidth=1.5;rrect(g,x,my-14,24,28,3);g.fill();g.stroke();txt(g,'120',x+12,my,C.mut,{s:10,a:'center'});}
+  const bw=Math.min(120,W*.29),bh=86;
+  for(let n=0;n<3;n++){const cx=W*(.2+.3*n),bx=cx-bw/2,by=16,ls=d.lost[n],out=ls>=0&&(S.t>=ls+1);
+   const bitNow=inArb?d.sent[n][k]:null;
+   g.strokeStyle=out?C.rec:col(n);g.lineWidth=2;g.beginPath();g.moveTo(cx-8,by+bh);g.lineTo(cx-8,my-gap);g.moveTo(cx+8,by+bh);g.lineTo(cx+8,my+gap);g.stroke();
+   g.fillStyle='#fff';g.strokeStyle=out?C.rec:col(n);g.lineWidth=2.5;rrect(g,bx,by,bw,bh,10);g.fill();g.stroke();
+   txt(g,'Node '+NODES[n],cx,by+16,col(n),{s:14,a:'center'});
+   txt(g,hex(d.ids[n],3),cx,by+36,C.ink,{s:15,a:'center',mono:true});
+   let st;if(S.t>=NB+ND)st='idle';else if(out)st='lost at '+bitName(ls);else if(inArb)st='sends '+bitNow;else st=d.win.length===1?'sends data':'collision!';
+   txt(g,st,cx,by+58,out?C.err:(st==='collision!'?C.err:C.ink),{s:12,a:'center'});
+   txt(g,out?'listening':(inArb?'reads '+d.bus[k]:''),cx,by+74,C.mut,{s:11,a:'center',b:false});
+   if(inArb&&!out){txt(g,String(bitNow),cx+20,(by+bh+my)/2,col(n),{s:14,mono:true});}}
+  const lab=S.t>=NB+ND?'bus idle (recessive)':inArb?bitName(k)+': bus = '+busBit+(busBit===0?' (dominant)':' (recessive)'):'winner sends the rest of its frame';
+  txt(g,lab,W/2,H-14,C.dom,{s:13,a:'center'});}
+ // lanes
+ {const {g,w:W,h:H}=fit(lanes);const L=70,R=6,top=20,cols=NB+ND,cw=(W-L-R)/cols,rh=(H-top-4)/5;
+  const X=c=>L+c*cw,xc=X(Math.min(S.t,cols));
+  g.font='10px '+FONT;
+  for(let c=0;c<NB;c++){g.fillStyle=c%2?'#fff':'#eef0f3';g.fillRect(X(c),top,cw,H-top-4);txt(g,c===0?'SOF':c===12?'RTR':String(11-c),X(c)+cw/2,10,C.mut,{s:cw<22?9:10,a:'center',b:false});}
+  txt(g,'data …',X(NB)+ND*cw/2,10,C.mut,{s:10,a:'center',b:false});
+  const rows=[['A',col(0)],['B',col(1)],['C',col(2)],['bus',C.dom],['V',C.ink]];
+  rows.forEach((r,i)=>{const y=top+i*rh;txt(g,i<3?'Node '+r[0]:i===3?'Bus':'CAN_H/L',4,y+rh/2,r[1],{s:12});g.strokeStyle=C.line;g.lineWidth=1;g.beginPath();g.moveTo(L,y+rh);g.lineTo(W-R,y+rh);g.stroke();});
+  g.save();g.beginPath();g.rect(L,0,xc-L,H);g.clip();
+  const lvl=(y,b)=>b?y+rh*.28:y+rh*.72;
+  for(let n=0;n<3;n++){const y=top+n*rh,ls=d.lost[n];g.lineWidth=2.5;g.strokeStyle=col(n);g.setLineDash([]);g.beginPath();
+   for(let c=0;c<NB;c++){const yy=lvl(y,d.sent[n][c]);if(c===0)g.moveTo(X(0),yy);else g.lineTo(X(c),yy);g.lineTo(X(c+1),yy);if(ls>=0&&c===ls){g.stroke();g.strokeStyle=C.rec;g.setLineDash([4,3]);g.beginPath();g.moveTo(X(c+1),yy);}}
+   if(ls<0&&d.win.length===1){g.lineTo(X(NB),lvl(y,0));g.stroke();g.fillStyle=col(n);g.globalAlpha=.18;g.fillRect(X(NB),y+rh*.25,ND*cw,rh*.5);g.globalAlpha=1;txt(g,'sends data',X(NB)+4,y+rh/2,col(n),{s:11});}
+   else{g.lineTo(X(cols),lvl(y,1));g.stroke();}
+   g.setLineDash([]);
+   for(let c=0;c<NB;c++){if(ls>=0&&c>ls)continue;txt(g,String(d.sent[n][c]),X(c)+cw/2,d.sent[n][c]?y+rh*.12+2:y+rh*.88-1,C.ink,{s:10,a:'center',mono:true,b:false});}
+   if(ls>=0){const x=X(ls)+cw/2,yy=y+rh/2;g.strokeStyle=C.err;g.lineWidth=2.5;g.beginPath();g.moveTo(x-6,yy-6);g.lineTo(x+6,yy+6);g.moveTo(x+6,yy-6);g.lineTo(x-6,yy+6);g.stroke();}}
+  {const y=top+3*rh;g.strokeStyle=C.dom;g.lineWidth=3.5;g.beginPath();for(let c=0;c<NB;c++){const yy=lvl(y,d.bus[c]);if(c===0)g.moveTo(X(0),yy);else g.lineTo(X(c),yy);g.lineTo(X(c+1),yy);}g.stroke();
+   g.fillStyle=C.dom;g.globalAlpha=.15;g.fillRect(X(NB),y+rh*.25,ND*cw,rh*.5);g.globalAlpha=1;
+   for(let c=0;c<NB;c++)txt(g,String(d.bus[c]),X(c)+cw/2,d.bus[c]?y+rh*.12+2:y+rh*.88-1,C.dom,{s:10,a:'center',mono:true});}
+  {const y=top+4*rh,m=y+rh/2;g.lineWidth=2;
+   for(const [sgn,cl] of [[-1,C.ink],[1,C.mut]]){g.strokeStyle=cl;g.beginPath();for(let c=0;c<cols;c++){const dm=c<NB?d.bus[c]===0:true,yy=m+sgn*(dm?rh*.3:rh*.06);if(c===0)g.moveTo(X(0),yy);else g.lineTo(X(c),yy);g.lineTo(X(c+1),yy);}g.stroke();}}
+  g.restore();
+  g.strokeStyle='rgba(31,35,40,.35)';g.lineWidth=1;g.beginPath();g.moveTo(xc,top);g.lineTo(xc,H-4);g.stroke();}
+};
+w.read=function(){const d=w.d,nm=n=>NODES[n];
+ if(d.win.length===1){const n=d.win[0];sc(cs[0],'Winner','Node '+nm(n)+' · '+hex(d.ids[n],3),'Lowest ID. Its first 0 came where the others still had a 1.',col(n));}
+ else sc(cs[0],'Winner','tie: '+d.win.map(nm).join(' + '),'Same ID on two nodes: both think they won and collide in the data. IDs must be unique.',C.err);
+ sc(cs[1],'Lost at',[0,1,2].filter(n=>d.lost[n]>=0).map(n=>nm(n)+': '+bitName(d.lost[n])).join(' · ')||'–','From that bit on they only listen, then retry when the bus is free.',C.err);
+ sc(cs[2],'Time lost by the winner','0 bits','Non-destructive: the winner never notices the race. That is why IDs are priorities.',C.ok);};
+widget(w);
+}
+// ---------- Chapter 2: bit timing ----------
+{
+const root=$('#s2'),w={el:root};const S={tt:0};
+const tim=root.querySelector('.tim'),len=root.querySelector('.len');
+const TN=230,NSM=5;
+controls(root.querySelector('.cbox'),w,[
+ {k:'rate',label:'Bit rate',seg:[['125000','125k'],['250000','250k'],['500000','500k'],['1000000','1M']],v:500000},
+ {k:'spq',label:'Sample point',min:8,max:15,step:1,v:14,fmt:v=>(v/16*100).toFixed(1)+' % ('+v+'/16 tq)'},
+ {k:'L',label:'Bus length',min:1,max:1000,log:true,round:true,v:40,fmt:v=>v+' m'}]);
+presets(root.querySelector('.pbox'),w,[
+ ['500 kbit/s, 40 m',{rate:500000,spq:14,L:40},'Lots of margin: the round trip ends long before A samples.'],
+ ['1 Mbit/s, 40 m',{rate:1000000,spq:14,L:40},'Right at the limit. 40 m is the usual maximum for 1 Mbit/s.'],
+ ['1 Mbit/s, 80 m',{rate:1000000,spq:14,L:80},'Too long: B\'s bit arrives after A has already sampled. Arbitration breaks.'],
+ ['125 kbit/s, 500 m',{rate:125000,spq:14,L:500},'Slow bit rate, long bit time: long buses work.']]);
+const cs=cards(root.querySelector('.cards'),4);
+w.reset=()=>{S.tt=0;};
+w.compute=function(){const {rate,spq,L}=w.p,Tb=1e9/rate,sp=spq/16*Tb,td=L*NSM+TN,rt=2*td;
+ w.d={Tb,sp,td,rt,margin:sp-rt,Lmax:Math.max(0,(sp/2-TN)/NSM)};w.dirty=true;};
+w.step=dt=>{S.tt=(S.tt+dt/3.2)%1;};
+w.draw=function(){const d=w.d,ok=d.margin>=0;
+ {const {g,w:W,h:H}=fit(tim);const L0=96,R=12,win=Math.max(d.Tb,d.rt*1.08),t0=-.05*win,pw=W-L0-R;
+  const X=t=>L0+(t-t0)/(win-t0)*pw,tc=t0+S.tt*1.05*(win-t0);
+  // wire
+  const wy=30,xa=L0,xb=W-R-10;g.strokeStyle=C.rec;g.lineWidth=4;g.beginPath();g.moveTo(xa,wy);g.lineTo(xb,wy);g.stroke();
+  txt(g,'L = '+w.p.L+' m',(xa+xb)/2,wy-14,C.mut,{s:12,a:'center'});
+  g.fillStyle=C.A;g.beginPath();g.arc(xa,wy,9,0,7);g.fill();txt(g,'A',xa,wy,'#fff',{s:11,a:'center'});
+  g.fillStyle=C.B;g.beginPath();g.arc(xb,wy,9,0,7);g.fill();txt(g,'B',xb,wy,'#fff',{s:11,a:'center'});
+  if(tc>=0&&tc<d.rt){const out=tc<d.td,f=out?tc/d.td:1-(tc-d.td)/d.td,x=xa+f*(xb-xa);g.fillStyle=out?C.A:C.B;g.beginPath();g.arc(x,wy,6,0,7);g.fill();txt(g,out?'A\'s edge →':'← B\'s bit',x,wy+16,out?C.A:C.B,{s:11,a:'center'});}
+  // tq bar
+  const by=68,bh=20,tq=d.Tb/16;
+  for(let q=0;q<16;q++){g.fillStyle=q===0?'#c9ced6':q<w.p.spq?'#e4dafb':'#f1ecfd';g.fillRect(X(q*tq)+.5,by,X((q+1)*tq)-X(q*tq)-1,bh);}
+  txt(g,'Sync',X(tq/2),by+bh/2,C.ink,{s:9,a:'center',b:false});
+  txt(g,'Prop + Phase1',X((1+w.p.spq)/2*tq),by+bh/2,C.dom,{s:11,a:'center'});
+  if(16-w.p.spq>=2)txt(g,'Phase2',X((w.p.spq+16)/2*tq),by+bh/2,C.dom,{s:11,a:'center'});
+  txt(g,'1 bit',8,by+bh/2,C.ink,{s:12});
+  // lanes
+  const lanes=[['A sends',0,C.A],['B sees it',d.td,C.B],['B\'s bit at A',d.rt,C.B]],ly=by+bh+16,lh=(H-ly-30)/3;
+  lanes.forEach((ln,i)=>{const y=ly+i*lh,hi=y+lh*.25,lo=y+lh*.75;txt(g,ln[0],8,y+lh/2,ln[2],{s:12});
+   g.strokeStyle=ln[2];g.lineWidth=2.5;g.beginPath();g.moveTo(X(t0),hi);const xe=X(Math.min(ln[1],win));g.lineTo(xe,hi);if(ln[1]<win){g.lineTo(xe,lo);g.lineTo(X(win),lo);}g.stroke();
+   txt(g,ln[1]?fnum(ln[1])+' ns':'0',Math.min(xe+4,W-60),hi-1,C.mut,{s:10,b:false,bl:'bottom'});});
+  // sample point & end of bit
+  const xs=X(d.sp);g.strokeStyle=C.dom;g.lineWidth=2.5;g.beginPath();g.moveTo(xs,by-4);g.lineTo(xs,H-24);g.stroke();
+  txt(g,'sample point',xs,H-12,C.dom,{s:12,a:xs>W-60?'right':'center'});
+  const xe=X(d.Tb);g.strokeStyle=C.mut;g.setLineDash([4,3]);g.lineWidth=1;g.beginPath();g.moveTo(xe,by);g.lineTo(xe,H-24);g.stroke();g.setLineDash([]);
+  const xr=X(d.rt),yr=ly+2*lh+lh*.5;g.strokeStyle=ok?C.ok:C.err;g.lineWidth=2;g.beginPath();g.moveTo(xr,yr);g.lineTo(xs,yr);g.stroke();
+  txt(g,ok?'in time':'too late',(xr+xs)/2,yr+12,ok?C.ok:C.err,{s:12,a:'center'});
+  if(tc>=t0){const x=X(Math.min(tc,win));g.strokeStyle='rgba(31,35,40,.35)';g.lineWidth=1;g.beginPath();g.moveTo(x,by-4);g.lineTo(x,H-24);g.stroke();}}
+ {const {g,w:W,h:H}=fit(len);const L=46,R=10,T=10,B=24,pw=W-L-R,ph=H-T-B;
+  const lx0=Math.log10(5e4),lx1=Math.log10(1.2e6),ly0=Math.log10(5),ly1=Math.log10(3000);
+  const X=r=>L+(Math.log10(r)-lx0)/(lx1-lx0)*pw,Y=m=>T+(1-(Math.log10(Math.max(m,1))-ly0)/(ly1-ly0))*ph;
+  g.strokeStyle='#eceef1';g.lineWidth=1;
+  for(const m of[10,30,100,300,1000,3000]){const y=Y(m);g.beginPath();g.moveTo(L,y);g.lineTo(L+pw,y);g.stroke();txt(g,m+' m',L-4,y,C.mut,{s:10,a:'right',b:false});}
+  for(const [r,s] of[[5e4,'50k'],[125e3,'125k'],[25e4,'250k'],[5e5,'500k'],[1e6,'1M']]){const x=X(r);g.beginPath();g.moveTo(x,T);g.lineTo(x,T+ph);g.stroke();txt(g,s,x,T+ph+12,C.mut,{s:10,a:'center',b:false});}
+  g.fillStyle='rgba(21,128,61,.07)';g.beginPath();g.moveTo(L,T+ph);
+  for(let i=0;i<=80;i++){const r=Math.pow(10,lx0+(lx1-lx0)*i/80),lm=(w.p.spq/16*1e9/r/2-TN)/NSM;g.lineTo(X(r),clamp(Y(lm),T,T+ph));}
+  g.lineTo(L+pw,T+ph);g.closePath();g.fill();
+  g.strokeStyle=C.dom;g.lineWidth=2.5;g.beginPath();for(let i=0;i<=80;i++){const r=Math.pow(10,lx0+(lx1-lx0)*i/80),lm=(w.p.spq/16*1e9/r/2-TN)/NSM,y=clamp(Y(lm),T,T+ph);i?g.lineTo(X(r),y):g.moveTo(X(r),y);}g.stroke();
+  txt(g,'max length',L+pw-6,T+12,C.dom,{s:12,a:'right'});txt(g,'works',L+10,T+ph-12,C.ok,{s:12});
+  const x=X(w.p.rate),y=Y(w.p.L);g.fillStyle=ok?C.ok:C.err;g.beginPath();g.arc(x,y,7,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.stroke();
+  g.strokeStyle='#d5d9de';g.lineWidth=1;g.strokeRect(L+.5,T+.5,pw-1,ph-1);}
+};
+w.read=function(){const d=w.d,ok=d.margin>=0;
+ sc(cs[0],'Bit time',fnum(d.Tb/1000)+' µs','Sample point at '+fnum(d.sp/1000)+' µs into the bit.',C.ink);
+ sc(cs[1],'Round trip A → B → A',fnum(d.rt)+' ns','Cable '+fnum(2*w.p.L*NSM)+' ns + nodes '+2*TN+' ns.',C.B);
+ sc(cs[2],'Margin to sample point',(d.margin>=0?'+':'')+fnum(d.margin)+' ns',ok?'B\'s bit is there before A samples. Arbitration works.':'B\'s bit comes too late. A reads the wrong value: shorter bus or slower bit rate.',ok?C.ok:C.err);
+ sc(cs[3],'Max bus length here',fnum(d.Lmax)+' m',d.Lmax<1?'Even a short bus fails: the nodes alone are too slow for this sample point.':'At '+fnum(w.p.rate/1000)+' kbit/s, sample point '+(w.p.spq/16*100).toFixed(1)+' %.',C.dom);};
+widget(w);
+}
+
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let playing=!reduce,speed=1,last=performance.now(),fr=0;
+$('#play').textContent=playing?'Pause':'Play';
+$('#play').onclick=()=>{playing=!playing;$('#play').textContent=playing?'Pause':'Play';};
+document.querySelectorAll('#slow button').forEach(b=>b.onclick=()=>{speed=+b.dataset.v;document.querySelectorAll('#slow button').forEach(x=>x.classList.toggle('on',x===b));});
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;fr++;
+ for(const w of W){if(!w.visible)continue;try{if(playing&&w.step)w.step(dt*speed);w.draw();if(w.read&&(fr%6===0||w.dirty)){w.read();w.dirty=false;}}catch(e){console.error(e);}}
+ requestAnimationFrame(frame);}
+for(const w of W){if(w.read)w.read();}
+requestAnimationFrame(frame);
+
+}
+</script>
+</body>
+</html>

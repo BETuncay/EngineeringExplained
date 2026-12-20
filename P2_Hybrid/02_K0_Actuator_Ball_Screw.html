@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>K0 clutch actuator: spindle, ball nut and learning runs</title>
+<meta name="claude:search" content="Interactive explainer of an electromechanical clutch actuator with a ball screw spindle: a small motor turns a spindle through a gear stage, a ball nut travels along it and pushes the clutch plates closed. Buttons run an end-stop reference run and a kiss-point learning run while an animation, a travel-to-torque curve and time plots update live. Shows why the software's believed position and kiss point must be learned.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#1d2228; --muted:#5f6b76; --line:#e3e7eb; --bg:#fff; --soft:#f5f7f9; --head:#22272e;
+  --pos:#1c7ed6;   /* real nut position / travel */
+  --sw:#7048e8;    /* what the software believes */
+  --k0:#0ca678;    /* clutch torque */
+  --cur:#e8590c;   /* motor current */
+  --warn:#d6336c;
+}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:16px;line-height:1.5;color:var(--ink);background:var(--bg);overflow-x:clip}
+header{background:var(--head);color:#fff;padding:28px 24px 24px}
+header h1{font-size:clamp(28px,4.4vw,46px);line-height:1.1;margin:0 0 8px;font-weight:600}
+header p{margin:0;color:#c9d1d9;max-width:900px}
+main{max-width:1240px;margin:0 auto;padding:0 20px 40px}
+section{padding:30px 0 8px;border-bottom:1px solid var(--line)}
+section:last-of-type{border-bottom:0}
+h2{font-size:clamp(24px,3vw,32px);margin:0 0 6px;font-weight:600}
+h3{font-size:18px;margin:0 0 6px;font-weight:600}
+.lead{color:var(--muted);margin:0 0 18px;max-width:880px}
+.pos{color:var(--pos);font-weight:600}.sw{color:var(--sw);font-weight:600}.k0{color:var(--k0);font-weight:600}.cur{color:var(--cur);font-weight:600}.bad{color:var(--warn);font-weight:600}
+.hero{display:grid;grid-template-columns:1.35fr 1fr;gap:18px}
+.panel{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px}
+.panel h3{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 6px}
+canvas{display:block;width:100%}
+#cvMech{height:360px}#cvChar{height:360px}#cvTravel,#cvCur{height:230px}
+.msg{margin-top:8px;font-size:15px;min-height:46px}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;align-items:center}
+.row .lbl{font-size:14px;color:var(--muted);width:100%}
+button{font:inherit;font-size:15px;border:1px solid #cfd6dc;background:#fff;color:var(--ink);padding:8px 12px;border-radius:8px;cursor:pointer;min-height:40px}
+button:hover{border-color:#8f9aa5}
+button.on{background:var(--head);color:#fff;border-color:var(--head)}
+button.learn{border-color:var(--sw);color:#4c2fb0}
+button:disabled{opacity:.4;cursor:default}
+.sl{display:grid;grid-template-columns:160px 1fr 70px;align-items:center;gap:10px;margin:6px 0}
+.sl output{font-family:"IBM Plex Mono",monospace;font-size:14px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--head)}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.card .k{font-size:13px;color:var(--muted)}
+.card .v{font-size:30px;font-weight:600;line-height:1.15;margin:4px 0;font-variant-numeric:tabular-nums}
+.card .v small{font-size:16px;font-weight:500;color:var(--muted)}
+.card .i{font-size:15px}
+.two{display:grid;grid-template-columns:1.3fr 1fr;gap:20px}
+ol.steps{margin:0 0 12px;padding-left:22px}ol.steps li{margin-bottom:8px}
+.formula{background:#f3f0ff;border-left:4px solid var(--sw);padding:12px 14px;border-radius:6px;font-family:"IBM Plex Mono",monospace;font-size:14px;line-height:1.7;overflow-x:auto}
+.formula .c{font-family:"IBM Plex Sans",sans-serif;color:var(--muted);font-size:13px}
+.cap{font-size:14px;margin:0 0 6px;color:var(--muted)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.cheat{border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.cheat p{margin:6px 0 0;font-size:15px}
+.cheat .mem{margin-top:8px;font-size:14px;color:#4c2fb0}
+.foot{font-size:13px;color:var(--muted);padding-top:18px}
+.hide{position:absolute;width:0;height:0;overflow:hidden}
+@media (max-width:900px){.hero,.controls,.two{grid-template-columns:1fr}.cards{grid-template-columns:1fr 1fr}.grid3{grid-template-columns:1fr}#cvMech{height:250px}#cvChar{height:260px}}
+@media (max-width:480px){main{padding:0 14px 30px}.sl{grid-template-columns:112px 1fr 58px}.card .v{font-size:26px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<span class="hide" id="cPos" style="color:var(--pos)"></span><span class="hide" id="cSw" style="color:var(--sw)"></span>
+<span class="hide" id="cK0" style="color:var(--k0)"></span><span class="hide" id="cCur" style="color:var(--cur)"></span>
+<span class="hide" id="cInk" style="color:var(--ink)"></span><span class="hide" id="cMuted" style="color:var(--muted)"></span><span class="hide" id="cWarn" style="color:var(--warn)"></span>
+
+<header>
+  <h1>K0 actuator: spindle, ball nut and learning runs</h1>
+  <p>Move the clutch with the torque buttons and watch how motor turns become millimetres of travel and then clutch torque. Then press <b>Power cycle</b> to make the software lose its position, and fix it with the two learning runs.</p>
+</header>
+
+<main>
+<section>
+  <h2>From motor turns to clutch torque</h2>
+  <p class="lead">A small <span class="cur">electric motor</span> turns the spindle through a gear stage. The spindle is a ball screw: it does not move sideways, it only rotates. The <span class="pos">ball nut</span> on it cannot rotate, so it has to travel along the thread, like a nut on a bolt you turn. Steel balls roll between nut and thread, so there is almost no friction. The nut pushes the K0 plates together. Up to the <span class="k0">kiss point</span> the plates only move; after it they are squeezed and transmit torque.</p>
+  <div class="hero">
+    <div class="panel">
+      <h3>Actuator (side view, nut cut open)</h3>
+      <canvas id="cvMech"></canvas>
+      <div class="msg" id="msg"></div>
+    </div>
+    <div class="panel">
+      <h3>Travel → clutch torque</h3>
+      <p class="cap"><span class="k0">Teal: the real clutch.</span> <span class="sw">Violet dashed: what the software believes.</span> When the two lines and dots sit on top of each other, the software is right.</p>
+      <canvas id="cvChar"></canvas>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div>
+      <div class="row"><span class="lbl">Ask for K0 torque (what the ECU commands)</span>
+        <button data-t="0">Open</button><button data-t="60">Slip · 60 Nm</button><button data-t="400">Closed · 400 Nm</button></div>
+      <div class="row"><span class="lbl">Actuator speed</span>
+        <button id="bSlow" class="on">Slow</button><button id="bFast">Fast</button></div>
+      <div class="row"><span class="lbl">Learning and disturbances</span>
+        <button id="bPower">Power cycle</button><button id="bRef" class="learn">Reference run (end stop)</button><button id="bKiss" class="learn">Kiss point learning</button></div>
+    </div>
+    <div>
+      <div class="sl"><label for="sT">Requested torque</label><input id="sT" type="range" min="0" max="400" step="10" value="0"><output id="oT"></output></div>
+      <div class="sl"><label for="sW">Plate wear</label><input id="sW" type="range" min="0" max="1.5" step="0.1" value="0"><output id="oW"></output></div>
+      <div class="sl"><label for="sS">Slow motion</label><input id="sS" type="range" min="1" max="20" step="1" value="8"><output id="oS"></output></div>
+      <div class="row" style="margin-top:8px"><button id="bPlay">Pause</button><button id="bReset">Reset</button></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>What the current setting does</h2>
+  <p class="lead">The software never sees the nut. It only counts motor turns and calculates the rest, so every card shows the <span class="pos">real</span> value next to the <span class="sw">believed</span> one.</p>
+  <div class="cards">
+    <div class="card"><div class="k">Nut travel: <span class="pos">real</span> / <span class="sw">believed</span></div><div class="v"><span class="pos" id="vS"></span> <small>/</small> <span class="sw" id="vSe"></span></div><div class="i" id="iS"></div></div>
+    <div class="card"><div class="k">Kiss point: <span class="k0">real</span> / <span class="sw">learned</span></div><div class="v"><span class="k0" id="vK"></span> <small>/</small> <span class="sw" id="vKl"></span></div><div class="i" id="iK"></div></div>
+    <div class="card"><div class="k">K0 torque: <span class="k0">real</span> / <span class="sw">estimated</span></div><div class="v"><span class="k0" id="vT"></span> <small>/</small> <span class="sw" id="vTe"></span></div><div class="i" id="iT"></div></div>
+    <div class="card"><div class="k">Motor current</div><div class="v cur" id="vI"></div><div class="i" id="iI"></div></div>
+  </div>
+</section>
+
+<section>
+  <h2>How the two learning runs work</h2>
+  <p class="lead">Press <b>Power cycle</b>, then <b>Reference run</b>, and watch both plots.</p>
+  <div class="two">
+    <div>
+      <div class="panel"><h3>Travel over time</h3>
+        <p class="cap"><span class="pos">Blue: real travel.</span> <span class="sw">Violet: believed travel.</span> Grey dashed: target. A gap between blue and violet is a position error.</p>
+        <canvas id="cvTravel"></canvas></div>
+      <div class="panel" style="margin-top:14px"><h3>Motor current over time</h3>
+        <p class="cap"><span class="cur">Current is roughly the force the nut pushes with.</span> It jumps when the nut runs into the end stop or squeezes the plates.</p>
+        <canvas id="cvCur"></canvas></div>
+    </div>
+    <div>
+      <h3>Reference run (end-stop learning)</h3>
+      <ol class="steps">
+        <li>The motor position sensor counts turns <b>relative</b> to switch-on. After a power cycle the count can start from the wrong place.</li>
+        <li>The actuator drives <b>slowly, with low current,</b> towards the fully open side.</li>
+        <li>The nut hits the mechanical <b>end stop</b>, the "bottom". Speed drops to zero, current rises to its limit.</li>
+        <li>The software sees "stopped + current at limit" and sets <span class="sw">believed travel = 0</span>. Now blue and violet agree.</li>
+      </ol>
+      <h3>Kiss point learning</h3>
+      <ol class="steps">
+        <li>Start from open, then close very slowly.</li>
+        <li>Watch for the first sign of torque. In a car this comes from the traction e-motor torque or a speed change, not from a torque sensor.</li>
+        <li>Store the travel at that moment as the <span class="sw">learned kiss point</span>. Repeat now and then, because wear and temperature move it.</li>
+      </ol>
+      <div class="formula">
+        <span class="c">travel from motor turns (gear i = 4, lead p = 4 mm)</span><br>s = p · n<sub>motor</sub> / i<br>
+        <span class="c">push force from motor torque (efficiency η)</span><br>F = 2π · η · i · T<sub>motor</sub> / p<br>
+        <span class="c">clutch torque (μ friction, r radius, z surfaces)</span><br>T<sub>K0</sub> = μ · F<sub>clamp</sub> · r · z &nbsp;, only after the kiss point
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Cheat sheet</h2>
+  <div class="grid3">
+    <div class="cheat"><h3>Ball screw</h3><p>Turns rotation into travel with balls instead of sliding thread. Low friction, so it is efficient but usually not self-locking: without power, the clutch springs can push it back.</p><div class="mem">Memory aid: a bolt that turns, a nut that walks.</div></div>
+    <div class="cheat"><h3>Reference run</h3><p>Drive slowly into the end stop, detect the stall, set position to zero. Fixes the position counter after a power cycle.</p><div class="mem">Memory aid: find the floor before you measure the room.</div></div>
+    <div class="cheat"><h3>Kiss point learning</h3><p>Creep closed from open until torque first appears. Fixes where the torque curve starts.</p><div class="mem">Memory aid: find the first touch.</div></div>
+    <div class="cheat"><h3>Slow vs fast</h3><p>The same target travel, reached at a different speed. Fast is needed for quick engine starts but gives less time to correct errors.</p><div class="mem">Memory aid: same place, different pace.</div></div>
+    <div class="cheat"><h3>Wear</h3><p>Thinner plates mean the nut has to travel further before they touch. The real kiss point moves; the learned one does not until it is re-learned.</p><div class="mem">Memory aid: wear moves the kiss.</div></div>
+    <div class="cheat"><h3>Why it matters for P2</h3><p>The traction e-motor compensates the K0 torque during an engine start. A wrong position or kiss point means a wrong torque estimate, and the driver feels a jolt.</p><div class="mem">Memory aid: wrong millimetres, wrong newton-metres.</div></div>
+  </div>
+</section>
+
+<p class="foot">All numbers (gear ratio, lead, kiss point at 5 mm, torque curve, currents, speeds) are illustrative, chosen to make the relationships visible. They are not data from a real product. A real actuator may close in the other direction, push through a lever or a hydraulic line, or use a ball ramp instead of a spindle.</p>
+</main>
+
+<script>
+{
+"use strict";
+const $=id=>document.getElementById(id);
+const col=id=>getComputedStyle($(id)).color;
+let C={};
+function readColors(){C={pos:col('cPos'),sw:col('cSw'),k0:col('cK0'),cur:col('cCur'),ink:col('cInk'),muted:col('cMuted'),warn:col('cWarn')};}
+
+/* illustrative parameters */
+const P={lead:4, i:4, kiss0:5, sMax:12.5, vSlow:15, vFast:80, vRef:6, vKiss:2, iLim:50, iRef:8, kT:0.04, eta:0.9};
+const Tc=d=>d<=0?0:Math.min(420,22*Math.pow(d,1.5));      // clutch torque from squeeze travel
+const Tinv=T=>T<=0?0:Math.pow(T/22,1/1.5);
+const force=s=>150+Tc(s-kissT())/0.04;                    // N: return spring + clamp force
+
+const S={t:0,s:0.5,v:0,off:0,wear:0,kissL:5,Treq:0,fast:false,mode:'POS',sub:'',timer:0,I:0,
+  hist:[],play:true,slow:8,msg:'',hit:0,lastPush:0};
+const kissT=()=>P.kiss0+S.wear;
+const sEst=()=>S.s+S.off;
+const Ttrue=()=>Tc(S.s-kissT());
+const Test=()=>Tc(sEst()-S.kissL);
+
+function setMsg(m){S.msg=m;}
+function sub(dt){
+  let vcmd=0, ilim=P.iLim;
+  const vmax=S.fast?P.vFast:P.vSlow;
+  if(S.mode==='POS'){
+    const tgt=S.Treq<=0?0.5:Math.min(P.sMax,S.kissL+Tinv(S.Treq));
+    S.tgt=tgt;
+    vcmd=Math.max(-vmax,Math.min(vmax,12*(tgt-sEst())));
+  } else if(S.mode==='REF'){
+    S.tgt=null; vcmd=-P.vRef; ilim=P.iRef;
+    if(S.s<=0 && Math.abs(S.I)>=P.iRef*0.95){ S.timer+=dt; if(S.timer>0.08){
+      const was=sEst(); S.off=-S.s; S.mode='POS'; S.Treq=0; syncT();
+      setMsg(`<b class="sw">End stop found.</b> The software believed ${was.toFixed(2)} mm and has set it to 0.00 mm. Real and believed travel now agree.`); } }
+  } else if(S.mode==='KISS'){
+    if(S.sub==='open'){ S.tgt=0.5; vcmd=Math.max(-vmax,Math.min(vmax,12*(0.5-sEst())));
+      if(Math.abs(sEst()-0.5)<0.03){S.sub='creep';} }
+    else { S.tgt=null; vcmd=P.vKiss;
+      if(Ttrue()>3){ const old=S.kissL; S.kissL=sEst()-Tinv(3); S.mode='POS'; S.Treq=0; syncT();
+        setMsg(`<b class="sw">Kiss point learned</b> at ${S.kissL.toFixed(2)} mm (was ${old.toFixed(2)} mm). The violet curve now starts where the teal one does.`); }
+      if(sEst()>P.sMax){ S.mode='POS'; S.Treq=0; syncT(); setMsg('<b class="bad">Kiss point not found</b> within the travel range.'); } }
+  }
+  // actuator follows the speed command (first order), current from load force
+  const vPrev=S.v;
+  S.v+=(vcmd-S.v)*Math.min(1,dt/0.02);
+  let s1=S.s+S.v*dt;
+  const Tm=force(Math.max(0,s1))*P.lead/1000/(2*Math.PI*P.eta*P.i);   // Nm at motor
+  let I=Tm/P.kT*(S.v>=0?1:0.75) + 2*Math.sign(S.v);                 // spring helps when opening
+  if(s1<=0){ // end stop
+    if(Math.abs(S.v)>8){ S.hit=0.6; setMsg('<b class="bad">The nut hit the end stop at full speed.</b> The software thought it still had travel left. This is why the position must be referenced.'); }
+    s1=0; S.v=0; I=vcmd<0?-ilim:0;
+  }
+  if(s1>13){ s1=13; S.v=0; }
+  S.I=Math.max(-ilim,Math.min(P.iLim,I));
+  S.s=s1; S.t+=dt; if(S.hit>0) S.hit-=dt;
+  if(S.t-S.lastPush>=0.01){ S.lastPush=S.t;
+    S.hist.push({t:S.t,s:S.s,se:sEst(),tg:S.tgt==null?NaN:S.tgt,I:S.I,T:Ttrue()}); }
+}
+function step(dt){
+  const sd=Math.min(dt,0.05)/S.slow*4;   // 4x faster base so runs do not take forever
+  const n=Math.max(1,Math.ceil(sd/0.0005)), h=sd/n;
+  for(let k=0;k<n;k++) sub(h);
+  while(S.hist.length&&S.hist[0].t<S.t-5) S.hist.shift();
+}
+
+/* canvas helpers */
+function fit(cv){const r=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
+  if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r);}
+  const ctx=cv.getContext('2d');ctx.setTransform(r,0,0,r,0,0);ctx.clearRect(0,0,w,h);return {ctx,w,h};}
+function box(ctx,w,h,BW,BH){const s=Math.min(w/BW,h/BH);ctx.translate((w-BW*s)/2,(h-BH*s)/2);ctx.scale(s,s);}
+function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function alpha(c,a){const m=c.match(/\d+(\.\d+)?/g);return `rgba(${m[0]},${m[1]},${m[2]},${a})`;}
+function txt(ctx,s,x,y,size,color,align,weight){ctx.font=`${weight||500} ${size}px "IBM Plex Sans",sans-serif`;ctx.fillStyle=color;ctx.textAlign=align||'center';ctx.fillText(s,x,y);}
+function gear(ctx,x,y,r0,N,a,c){ctx.beginPath();
+  for(let k=0;k<=240;k++){const t=k/240*Math.PI*2;const rr_=r0+1.1*Math.max(-0.55,Math.min(0.55,Math.cos(N*(t-a))))/0.55;ctx.lineTo(x+Math.cos(t)*rr_,y+Math.sin(t)*rr_);}
+  ctx.closePath();ctx.fillStyle=c;ctx.fill();ctx.beginPath();ctx.arc(x,y,Math.max(1.2,r0*0.25),0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();}
+
+/* mechanism: one source of truth = real travel S.s; every angle is derived from it */
+const MM=3.5;               // drawing units per mm
+function drawMech(){
+  const {ctx,w,h}=fit($('cvMech'));ctx.save();box(ctx,w,h,200,100);
+  const s=S.s, motorRev=s*P.i/P.lead, spRev=s/P.lead;
+  const ay=70;                         // spindle axis
+  const aM=motorRev*2*Math.PI, aS=-spRev*2*Math.PI;
+  // motor (axis parallel to the spindle), small gear on its shaft
+  rr(ctx,0.5,44,13.5,13,2.5);ctx.fillStyle=alpha(C.cur,0.12);ctx.fill();ctx.strokeStyle=C.cur;ctx.lineWidth=0.6;ctx.stroke();
+  ctx.strokeStyle=C.cur;ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(14,55);ctx.lineTo(20,55);ctx.stroke();
+  txt(ctx,'motor · '+motorRev.toFixed(1)+' turns',1,40,3.8,C.cur,'left',600);
+  // gear pair: 6 teeth on motor, 24 on spindle -> ratio 4; phase from the kinematic condition, so no drift
+  const a1=aM, a2=-a1*6/24-Math.PI/2;
+  gear(ctx,20,55,3,6,a1,alpha(C.cur,0.9));
+  gear(ctx,20,ay,12,24,a2,alpha(C.ink,0.5));
+  txt(ctx,'gear  i = 4',20,ay+20,3.6,C.muted);
+  // spindle with moving thread pattern
+  const x0=20,x1=124,r=5;
+  ctx.save();ctx.beginPath();ctx.rect(x0+12,ay-r,x1-x0-12,2*r);ctx.clip();
+  ctx.fillStyle='#dee2e6';ctx.fillRect(x0,ay-r,x1-x0,2*r);
+  const pitch=P.lead*MM, ph=((spRev%1)+1)%1*pitch;
+  ctx.strokeStyle='#868e96';ctx.lineWidth=0.7;
+  for(let x=x0-pitch*2+ph;x<x1+pitch;x+=pitch){ctx.beginPath();ctx.moveTo(x,ay+r);ctx.lineTo(x+pitch*0.5,ay-r);ctx.stroke();}
+  ctx.restore();
+  ctx.strokeStyle='#868e96';ctx.lineWidth=0.4;ctx.strokeRect(x0+12,ay-r,x1-x0-12,2*r);
+  txt(ctx,'spindle: ball screw, lead 4 mm',54,ay+25,3.6,C.muted,'left');
+  // end stop
+  const nl0=54;
+  ctx.fillStyle=S.hit>0?C.warn:C.ink;ctx.fillRect(nl0-4,ay-11,3,22);
+  txt(ctx,'end stop',nl0-2.5,ay-17,3.6,S.hit>0?C.warn:C.ink,'center',600);
+  txt(ctx,'("bottom")',nl0-2.5,ay-13,3.2,C.muted);
+  // nut
+  const nl=nl0+s*MM, nw=24;
+  // return tube
+  ctx.strokeStyle=alpha(C.pos,0.55);ctx.lineWidth=3.2;ctx.beginPath();
+  for(let k=0;k<=30;k++){const t=k/30;const x=nl+nw-3-t*(nw-6), y=ay-r-1.6-Math.sin(Math.PI*t)*11;k?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.stroke();
+  rr(ctx,nl,ay-11,nw,22,2.5);ctx.fillStyle=alpha(C.pos,0.18);ctx.fill();ctx.strokeStyle=C.pos;ctx.lineWidth=0.7;ctx.stroke();
+  // balls: relative to the nut they move back by half a pitch per spindle turn, then return through the tube
+  const N=9, loop=(nw-6)/0.6;
+  for(let k=0;k<N;k++){ let u=(((-spRev*pitch*0.5)/loop + k/N)%1+1)%1;
+    let x,y; if(u<0.6){ x=nl+3+(u/0.6)*(nw-6); y=ay-r-1.6; } else { const t=(u-0.6)/0.4; x=nl+nw-3-t*(nw-6); y=ay-r-1.6-Math.sin(Math.PI*t)*11; }
+    ctx.beginPath();ctx.arc(x,y,1.4,0,Math.PI*2);ctx.fillStyle='#495057';ctx.fill();
+    ctx.beginPath();ctx.arc(x,y+2*r+3.2,1.4,0,Math.PI*2);ctx.fillStyle=alpha(C.ink,0.35);ctx.fill(); }
+  txt(ctx,'ball nut',nl+nw/2,ay+16,4.2,C.pos,'center',700);
+  txt(ctx,'balls + return tube',nl+nw/2,ay-30,3.6,C.pos,'center',500);
+  // spring (clutch elasticity) and pressure plate
+  const nr=nl+nw, free=30, packX=nl0+nw+kissT()*MM+free;
+  const pp=Math.min(nr+free,packX);
+  ctx.strokeStyle=C.ink;ctx.lineWidth=0.6;ctx.beginPath();ctx.moveTo(nr,ay);
+  const L=pp-nr, nz=8; for(let k=1;k<=nz;k++){ctx.lineTo(nr+L*(k-0.5)/nz,ay+(k%2?-5:5));}ctx.lineTo(pp,ay);ctx.stroke();
+  ctx.fillStyle=C.ink;ctx.fillRect(pp-1,ay-16,2,32);
+  // plates
+  const T=Ttrue();
+  for(let k=0;k<5;k++){const x=packX+1.5+k*3.4;ctx.fillStyle=k%2?alpha(C.k0,0.25+0.75*Math.min(1,T/300)):'#adb5bd';ctx.fillRect(x,ay-15,2,30);}
+  ctx.fillStyle=C.ink;ctx.fillRect(packX+19,ay-18,2.5,36);
+  txt(ctx,'K0 plates',packX+10,ay-21,4.2,C.k0,'center',700);
+  txt(ctx,Math.round(T)+' Nm',packX+10,ay+24,4.4,C.k0,'center',600);
+  if(pp<packX-0.1) txt(ctx,'gap',(pp+packX)/2,ay-8,3.4,C.muted);
+  // travel ruler
+  const ry=12; ctx.strokeStyle=alpha(C.muted,0.6);ctx.lineWidth=0.4;ctx.beginPath();ctx.moveTo(nl0,ry);ctx.lineTo(nl0+12.5*MM,ry);ctx.stroke();
+  for(let m=0;m<=12;m+=2){const x=nl0+m*MM;ctx.beginPath();ctx.moveTo(x,ry-1.5);ctx.lineTo(x,ry+1.5);ctx.stroke();txt(ctx,m+'',x,ry-2.6,3.2,C.muted);}
+  txt(ctx,'travel (mm)',nl0+12.5*MM+2,ry+1.2,3.2,C.muted,'left');
+  // kiss markers and position markers on the ruler
+  const kx=nl0+kissT()*MM; ctx.fillStyle=C.k0;ctx.beginPath();ctx.moveTo(kx,ry+2);ctx.lineTo(kx-1.6,ry+5);ctx.lineTo(kx+1.6,ry+5);ctx.fill();
+  const kl=nl0+(S.kissL-S.off)*MM; ctx.strokeStyle=C.sw;ctx.lineWidth=0.6;ctx.beginPath();ctx.moveTo(kl,ry+2);ctx.lineTo(kl-1.6,ry+5);ctx.lineTo(kl+1.6,ry+5);ctx.closePath();ctx.stroke();
+  const px=nl0+s*MM; ctx.fillStyle=C.pos;ctx.beginPath();ctx.arc(px,ry+8,1.4,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle=C.sw;ctx.lineWidth=0.6;const bx=nl0+(s)*MM; ctx.beginPath();ctx.arc(nl0+sEst()*MM,ry+8,1.9,0,Math.PI*2);ctx.stroke();
+  txt(ctx,'▲ kiss real',150,ry+6,3.2,C.k0,'left',600);
+  txt(ctx,'△ kiss learned',150,ry+10.5,3.2,C.sw,'left',600);
+  txt(ctx,'● nut real  ○ believed',150,ry+15,3.2,C.pos,'left',600);
+  ctx.restore();
+}
+
+/* characteristic */
+function frame(ctx,w,h,xmin,xmax,ymin,ymax,xt,yt,xu,yu){
+  const L=46,R=10,T=12,B=34,pw=w-L-R,ph=h-T-B;
+  const X=v=>L+pw*(v-xmin)/(xmax-xmin),Y=v=>T+ph*(1-(v-ymin)/(ymax-ymin));
+  ctx.font='12px "IBM Plex Sans",sans-serif';ctx.fillStyle=C.muted;
+  yt.forEach(v=>{const y=Y(v);ctx.strokeStyle=v===0?alpha(C.ink,0.35):alpha(C.muted,0.18);ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(L+pw,y);ctx.stroke();ctx.textAlign='right';ctx.fillText(v,L-6,y+4);});
+  xt.forEach(v=>{ctx.textAlign='center';ctx.fillText(v,X(v),T+ph+16);});
+  ctx.textAlign='right';ctx.fillText(xu,L+pw,h-2);ctx.textAlign='left';ctx.fillText(yu,4,T-2>8?T-2:10);
+  return {L,T,pw,ph,X,Y};
+}
+function drawChar(){
+  const {ctx,w,h}=fit($('cvChar'));
+  const F=frame(ctx,w,h,-0.5,13,0,420,[0,2,4,6,8,10,12],[0,100,200,300,400],'travel (mm)','Nm');
+  // end stop
+  ctx.fillStyle=alpha(C.ink,0.8);ctx.fillRect(F.X(0)-3,F.T,3,F.ph);
+  ctx.save();ctx.translate(F.X(0)-6,F.T+F.ph/2);ctx.rotate(-Math.PI/2);ctx.font='600 12px "IBM Plex Sans",sans-serif';ctx.fillStyle=C.ink;ctx.textAlign='center';ctx.fillText('end stop',0,0);ctx.restore();
+  // curves
+  const curve=(fn,c,wd,dash)=>{ctx.strokeStyle=c;ctx.lineWidth=wd;ctx.setLineDash(dash||[]);ctx.beginPath();
+    for(let k=0;k<=260;k++){const x=k/260*13;const y=fn(x);k?ctx.lineTo(F.X(x),F.Y(y)):ctx.moveTo(F.X(x),F.Y(y));}ctx.stroke();ctx.setLineDash([]);};
+  curve(x=>Tc(x-kissT()),C.k0,3);
+  curve(x=>Tc(x-S.kissL),C.sw,2,[6,4]);
+  // kiss lines
+  ctx.font='600 12px "IBM Plex Sans",sans-serif';
+  ctx.fillStyle=C.k0;ctx.textAlign='left';ctx.fillText('kiss',F.X(kissT())+4,F.Y(0)-6);
+  // points
+  ctx.beginPath();ctx.arc(F.X(S.s),F.Y(Ttrue()),6,0,Math.PI*2);ctx.fillStyle=C.k0;ctx.fill();
+  ctx.beginPath();ctx.arc(F.X(sEst()),F.Y(Test()),8,0,Math.PI*2);ctx.strokeStyle=C.sw;ctx.lineWidth=2.2;ctx.stroke();
+  ctx.font='600 12px "IBM Plex Sans",sans-serif';ctx.textAlign='left';
+  ctx.fillStyle=C.k0;ctx.textAlign='right';ctx.fillText('real clutch',F.X(kissT()+4.2)-10,F.Y(Tc(4.2))-4);
+}
+/* time plots */
+function series(ctx,F,key,c,wd,dash){ if(S.hist.length<2) return; ctx.strokeStyle=c;ctx.lineWidth=wd;ctx.setLineDash(dash||[]);ctx.beginPath();let pen=false;
+  S.hist.forEach(p=>{const v=p[key];if(isNaN(v)){pen=false;return;}const x=F.X(p.t),y=F.Y(v);pen?ctx.lineTo(x,y):ctx.moveTo(x,y);pen=true;});ctx.stroke();ctx.setLineDash([]);}
+function drawTravel(){
+  const {ctx,w,h}=fit($('cvTravel'));
+  const F=frame(ctx,w,h,S.t-5,S.t,-1,13,[],[0,4,8,12],'last 5 s','mm');
+  series(ctx,F,'tg',C.muted,1.5,[5,4]); series(ctx,F,'s',C.pos,2.6); series(ctx,F,'se',C.sw,2,[2,3]);
+  ctx.strokeStyle=alpha(C.k0,0.6);ctx.setLineDash([2,4]);ctx.beginPath();ctx.moveTo(F.L,F.Y(kissT()));ctx.lineTo(F.L+F.pw,F.Y(kissT()));ctx.stroke();ctx.setLineDash([]);
+  ctx.font='12px "IBM Plex Sans",sans-serif';ctx.fillStyle=C.k0;ctx.textAlign='left';ctx.fillText('real kiss point',F.L+4,F.Y(kissT())-4);
+}
+function drawCur(){
+  const {ctx,w,h}=fit($('cvCur'));
+  const F=frame(ctx,w,h,S.t-5,S.t,-55,55,[],[-50,-25,0,25,50],'last 5 s','A');
+  series(ctx,F,'I',C.cur,2.4);
+  ctx.font='12px "IBM Plex Sans",sans-serif';ctx.fillStyle=C.muted;ctx.textAlign='left';
+  ctx.fillText('+ closing',F.L+4,F.Y(50)+12);ctx.fillText('− opening / pushing into end stop',F.L+4,F.Y(-50)-4);
+}
+
+/* readouts */
+function readouts(){
+  $('msg').innerHTML=S.msg||'';
+  const e=sEst()-S.s;
+  $('vS').textContent=S.s.toFixed(2);$('vSe').textContent=sEst().toFixed(2)+' mm';
+  $('iS').textContent=Math.abs(e)<0.05?'Software knows where the nut is.':`Software is off by ${e>0?'+':''}${e.toFixed(2)} mm. Run a reference run.`;
+  const ke=(S.kissL-S.off)-kissT();
+  $('vK').textContent=kissT().toFixed(2);$('vKl').textContent=S.kissL.toFixed(2)+' mm';
+  $('iK').textContent=Math.abs(ke)<0.05?'Torque curve starts where the software expects.':`Torque starts ${Math.abs(ke).toFixed(2)} mm ${ke>0?'earlier':'later'} than the software expects. Re-learn the kiss point.`;
+  const T=Ttrue(),Te=Test();
+  $('vT').textContent=Math.round(T);$('vTe').textContent=Math.round(Te)+' Nm';
+  $('iT').textContent=Math.abs(T-Te)<5?'Estimate is right: the traction e-motor can compensate exactly.':`Estimate is off by ${Math.round(Te-T)} Nm: an engine start would jolt.`;
+  $('vI').textContent=S.I.toFixed(1)+' A';
+  $('iI').textContent= S.s<=0.001&&S.I<-1?'Pushing against the end stop (stall).': S.I>15?'Squeezing the plates: high clamp force.': Math.abs(S.v)>1?'Moving: only spring and friction to overcome.':'Holding position.';
+  const busy=S.mode!=='POS';
+  ['bRef','bKiss','bPower'].forEach(id=>$(id).disabled=busy);
+  document.querySelectorAll('[data-t]').forEach(b=>{b.disabled=busy;b.classList.toggle('on',+b.dataset.t===S.Treq&&!busy);});
+}
+
+/* controls */
+function syncT(){ $('sT').value=S.Treq; outs(); }
+function outs(){ $('oT').textContent=S.Treq+' Nm'; $('oW').textContent=S.wear.toFixed(1)+' mm'; $('oS').textContent=S.slow+'×'; }
+document.querySelectorAll('[data-t]').forEach(b=>b.addEventListener('click',()=>{S.Treq=+b.dataset.t;syncT();
+  setMsg(S.Treq===0?'Opening: the nut moves back to 0.5 mm (believed).':`Closing to ${S.Treq} Nm: the software calculates the travel from its learned kiss point and the torque curve.`);}));
+$('sT').addEventListener('input',e=>{S.Treq=+e.target.value;outs();});
+$('sW').addEventListener('input',e=>{S.wear=+e.target.value;outs();setMsg('Plate wear moves the <b class="k0">real kiss point</b>. The learned one stays put until you re-learn it.');});
+$('sS').addEventListener('input',e=>{S.slow=+e.target.value;outs();});
+$('bSlow').addEventListener('click',()=>{S.fast=false;$('bSlow').classList.add('on');$('bFast').classList.remove('on');});
+$('bFast').addEventListener('click',()=>{S.fast=true;$('bFast').classList.add('on');$('bSlow').classList.remove('on');});
+$('bPower').addEventListener('click',()=>{const m=(1+Math.random()*1.5)*(Math.random()<0.5?-1:1);S.off=m;
+  setMsg(`<b class="bad">Power cycle.</b> The turn counter restarted from the wrong place: the software now believes the nut is ${m>0?'+':''}${m.toFixed(2)} mm from where it really is. Try a torque button, or press Reference run.`);});
+$('bRef').addEventListener('click',()=>{S.mode='REF';S.timer=0;setMsg('<b class="sw">Reference run.</b> Driving slowly, with a low current limit, towards the end stop.');});
+$('bKiss').addEventListener('click',()=>{S.mode='KISS';S.sub='open';setMsg('<b class="sw">Kiss point learning.</b> Opening first, then creeping closed until the first torque appears.');});
+$('bPlay').addEventListener('click',()=>{S.play=!S.play;$('bPlay').textContent=S.play?'Pause':'Play';});
+$('bReset').addEventListener('click',()=>{Object.assign(S,{t:0,s:0.5,v:0,off:0,wear:0,kissL:5,Treq:0,mode:'POS',hist:[],lastPush:0,hit:0});$('sW').value=0;syncT();setMsg('');});
+
+readColors();outs();
+setMsg('Press <b>Slip · 60 Nm</b> to see the nut close the gap and squeeze the plates.');
+if(matchMedia('(prefers-reduced-motion: reduce)').matches){S.play=false;$('bPlay').textContent='Play';}
+for(let k=0;k<20;k++) step(0.05);
+let last=performance.now(),fr=0;
+function loop(now){const dt=(now-last)/1000;last=now;if(S.play)step(dt);
+  drawMech();drawChar();drawTravel();drawCur();if(fr++%6===0)readouts();requestAnimationFrame(loop);}
+readouts();requestAnimationFrame(loop);
+window.__S=S;window.__step=step;
+}
+</script>
+</body>
+</html>

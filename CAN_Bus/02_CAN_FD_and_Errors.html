@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CAN bus 2: CAN FD and errors</title>
+<meta name="claude:search" content="Interactive explainer on CAN bus, part 2 of 3: CAN FD (up to 64 bytes, bit rate switch for the data phase) and error handling (transmit error counter, error passive at 128, bus-off at 256).">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#16191d;--muted:#5b6470;--mut:#5b6470;--line:#e3e6ea;--card:#f5f6f8;--head:#1d2126;--vec:#7b3fe4;--A:#1f6fd1;--B:#d9711c;--C:#0b7d64;--err:#d62839;--ok:#15803d;--warn:#b97f00;--dom:#7b3fe4;--rec:#c9ced6;--data:#1f6fd1;--fast:#0b7d64}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+h1,h2,h3{line-height:1.08;margin:0 0 .4em;font-weight:600}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:19px}
+.c-A{color:var(--A);font-weight:600}.c-B{color:var(--B);font-weight:600}.c-C{color:var(--C);font-weight:600}.c-err{color:var(--err);font-weight:600}.c-dom{color:var(--dom);font-weight:600}.c-ok{color:var(--ok);font-weight:600}.c-warn{color:var(--warn);font-weight:600}.c-data{color:var(--data);font-weight:600}.c-fast{color:var(--fast);font-weight:600}
+header{background:var(--head);color:#eef1f4;padding:30px 0 26px}
+header h1{font-size:clamp(32px,4.6vw,50px);margin-bottom:.25em}
+header p{margin:0 0 10px;color:#b9c0c8}
+.toc{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px}.toc a{color:#eef1f4}
+.series{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:14px;color:#9aa3ae;margin:0 0 14px}.series a{color:#cdb8ff}.series b{color:#fff;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:13px;color:var(--mut);padding-top:10px;padding-bottom:2px}.legend b{font-weight:600}
+#play{font:600 14px "IBM Plex Sans",sans-serif;border:0;background:var(--ink);color:#fff;border-radius:10px;padding:0 14px;min-height:36px;cursor:pointer}
+.chap{font-size:15px;color:var(--mut);margin:0 0 6px}
+.mem{font-style:italic;color:var(--vec)!important}
+section{padding:44px 0;border-top:1px solid var(--line)}
+.lead{color:#3d444d;max-width:860px;margin:0 0 16px;font-size:17px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:16px;align-items:start}
+.grid2.eq{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:860px){.grid2,.grid2.eq{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border-radius:14px;padding:10px}
+canvas{display:block;width:100%}
+.cap{font-size:13px;color:var(--muted);margin:4px 4px 0}
+.ctrls{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px 22px;margin-top:14px}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--muted)}
+.ctl output{font:500 14px 'IBM Plex Mono',monospace;color:var(--ink);white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--vec);height:32px;margin:2px 0}
+input[type=range]:focus-visible,button:focus-visible{outline:3px solid var(--vec);outline-offset:2px}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid #cfd4da;border-radius:9px;overflow:hidden;margin-top:4px}
+.seg button{border:0;border-right:1px solid #e1e4e8;background:#fff;color:var(--ink);padding:7px 11px;font:500 14px 'IBM Plex Sans',sans-serif;cursor:pointer;min-height:36px}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--ink);color:#fff}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 6px}
+.presets button{border:1px solid #cfd4da;background:#fff;border-radius:999px;padding:7px 14px;font:500 14px 'IBM Plex Sans',sans-serif;cursor:pointer;min-height:38px;color:var(--ink)}
+.presets button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pdesc{margin:0 0 12px;color:#3d444d;font-size:15px;min-height:1.5em}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:18px}
+.card{border-radius:12px;padding:12px 14px;background:var(--bg);border:1px solid var(--line)}
+.card .k{font-size:13px;color:var(--muted)}
+.card .v{font:600 clamp(22px,2.6vw,30px)/1.2 'IBM Plex Mono',monospace;margin:2px 0 4px}
+.card .i{font-size:14px;line-height:1.4}
+.explain{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:22px;margin-top:20px}
+@media(max-width:860px){.explain{grid-template-columns:minmax(0,1fr)}}
+ol.how{margin:6px 0;padding-left:22px}ol.how li{margin:4px 0}
+.formula{background:#f1ecfd;border-radius:10px;padding:12px 14px;font:15px/1.75 'IBM Plex Mono',monospace;overflow-x:auto;white-space:nowrap}
+.small{font-size:14px;color:var(--muted)}
+.btn{border:1px solid #cfd4da;background:#fff;border-radius:9px;padding:7px 14px;font:500 14px 'IBM Plex Sans',sans-serif;cursor:pointer;min-height:36px;color:var(--ink)}
+.cheat{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:10px}.cheat>div{background:var(--card);border-radius:12px;padding:14px 16px}.cheat h3{margin:0 0 4px}.cheat p{margin:4px 0 0;font-size:15px}
+footer{padding:18px 20px 40px;font-size:13px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div id="pal" hidden><span data-c="ink" style="color:var(--ink)"></span><span data-c="mut" style="color:var(--mut)"></span><span data-c="line" style="color:var(--line)"></span><span data-c="dom" style="color:var(--dom)"></span><span data-c="rec" style="color:var(--rec)"></span><span data-c="A" style="color:var(--A)"></span><span data-c="B" style="color:var(--B)"></span><span data-c="C" style="color:var(--C)"></span><span data-c="err" style="color:var(--err)"></span><span data-c="ok" style="color:var(--ok)"></span><span data-c="warn" style="color:var(--warn)"></span><span data-c="data" style="color:var(--data)"></span><span data-c="fast" style="color:var(--fast)"></span></div>
+<header><div class="wrap">
+<nav class="series" aria-label="Series"><a href="../index.html">All topics</a> <span>·</span> <a href="01_Bus_and_Bit_Timing.html">1 · Bus and bit timing</a> <span>→</span> <b aria-current="page">2 · CAN FD and errors</b> <span>→</span> <a href="03_Signals_to_Messages.html">3 · Signals to messages</a></nav>
+<h1>CAN FD and errors</h1>
+<p>Change the payload and the error rate, watch the frames.</p>
+<nav class="toc"><a href="#s3">3 · CAN FD</a><a href="#s4">4 · Errors</a><a href="#cheat">Cheat sheet</a><a href="03_Signals_to_Messages.html">Next: 3 · Signals to messages →</a></nav>
+</div></header>
+<div class="wrap legend"><b style="color:var(--dom)">violet = arbitration (nominal rate)</b><b style="color:var(--data)">blue = data bytes</b><b style="color:var(--fast)">teal = fast data phase</b><b style="color:var(--err)">red = error</b><b style="color:var(--warn)">amber = error passive</b><button id="play" type="button">Pause</button><div class="seg" id="slow"><button type="button" data-v="1" class="on">1×</button><button type="button" data-v=".4">0.4×</button><button type="button" data-v=".15">0.15×</button></div></div>
+<section id="s3"><div class="wrap">
+<p class="chap">Chapter 3</p>
+<h2>CAN FD: more bytes, faster data phase</h2>
+<p class="lead">Classic CAN carries 8 bytes per frame. CAN FD carries up to 64 and switches to a <span class="c-fast">faster bit rate</span> after arbitration (bit rate switch, BRS).</p>
+<div class="pbox"></div>
+<div class="panel"><canvas class="fd" style="height:250px"></canvas><p class="cap">Same payload, drawn to the same time scale. <span class="c-dom">Arbitration</span> and the end of the frame always run at the nominal rate.</p></div>
+<div class="cbox"></div>
+<div class="cards"></div>
+<div class="explain">
+<div><ol class="how"><li>Arbitration at the nominal rate: everyone must hear every bit.</li><li>One winner left → BRS bit → switch to the fast rate.</li><li>Data and CRC at the fast rate.</li><li>Back to nominal for ACK and end of frame.</li></ol></div>
+<div><div class="formula">t_frame ≈ n_nom / f_nom + n_fast / f_data<br>DLC 9…15 → 12, 16, 20, 24, 32, 48, 64 bytes<br>CRC: 17 bits (≤ 16 B), 21 bits (&gt; 16 B)</div></div>
+</div>
+</div></section>
+
+<section id="s4"><div class="wrap">
+<p class="chap">Chapter 4</p>
+<h2>Errors: error passive at 128, bus-off at 256</h2>
+<p class="lead">Each node counts its own errors. Failed send <span class="c-err">+8</span>, good send <span class="c-ok">−1</span>. A broken node switches itself off before it blocks the bus.</p>
+<div class="pbox"></div>
+<div class="grid2">
+<div class="panel"><canvas class="node" style="height:230px"></canvas><p class="cap">One transmitting node. Each square = one frame (slowed down).</p></div>
+<div class="panel"><canvas class="tec" style="height:230px"></canvas><p class="cap">Transmit error counter (TEC) over the last 300 frames.</p></div>
+</div>
+<div class="cbox"></div>
+<div class="cards"></div>
+<div class="explain">
+<div><ol class="how"><li><span class="c-ok">Error active</span> (&lt; 128): sends an active error flag, 6 dominant bits, destroying the frame for all.</li><li><span class="c-warn">Error passive</span> (128–255): only a recessive flag, waits longer before resending.</li><li><span class="c-err">Bus-off</span> (≥ 256): silent. No sending, no ACK.</li><li>Recovery: 128 × 11 recessive bits, then counters reset.</li></ol></div>
+<div><div class="formula">TEC: error +8, success −1<br>rises if p · 8 &gt; (1 − p) · 1 → p &gt; 1/9 ≈ 11 %<br>receive counter REC: error +1 (similar rules)</div></div>
+</div>
+</div></section>
+
+<section id="cheat"><div class="wrap"><h2>Cheat sheet</h2><div class="cheat">
+<div><h3>FD payload</h3><p>Up to 64 bytes. DLC above 8 jumps: 12, 16, 20, 24, 32, 48, 64.</p><p class="mem">Eight times the bytes.</p></div>
+<div><h3>BRS</h3><p>Fast data phase only after arbitration. Header and end stay slow.</p><p class="mem">Fight slow, talk fast.</p></div>
+<div><h3>+8 / −1</h3><p>One error costs eight good frames. Above ~11 % error rate the counter climbs.</p><p class="mem">One bad, eight good.</p></div>
+<div><h3>128 / 256</h3><p>Passive at 128, bus-off at 256. The node protects the bus from itself.</p><p class="mem">Half-way quiet, full-way off.</p></div>
+</div><p style="margin-top:26px">Next: <a href="03_Signals_to_Messages.html" style="color:var(--vec)">3 · Signals to messages →</a></p></div></section>
+
+<footer class="wrap">Simplified model, illustrative values: frame bit counts without dynamic stuff bits, standard 11-bit IDs. Error counter rules simplified to the transmitter (+8 per error, −1 per success).</footer>
+<script>
+{
+'use strict';
+const $=s=>document.querySelector(s);
+const FONT="'IBM Plex Sans', system-ui, sans-serif",MONO="'IBM Plex Mono', monospace";
+const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+const C={};
+document.querySelectorAll('#pal span').forEach(s=>C[s.dataset.c]=getComputedStyle(s).color);
+const fnum=v=>String(+(+v).toPrecision(3));
+const hex=(v,n)=>'0x'+v.toString(16).toUpperCase().padStart(n,'0');
+function fit(cv){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1,w=Math.max(1,Math.round(r.width*d)),h=Math.max(1,Math.round(r.height*d));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,r.width,r.height);return{g,w:r.width,h:r.height};}
+function txt(g,s,x,y,col,o={}){g.font=(o.b===false?'':'600 ')+(o.s||12)+'px '+(o.mono?MONO:FONT);g.fillStyle=col;g.textAlign=o.a||'left';g.textBaseline=o.bl||'middle';g.fillText(s,x,y);}
+function rrect(g,x,y,w,h,r){g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h);}
+function ticks(a,b,n){if(!(b>a))return[a];const s0=(b-a)/n,m=Math.pow(10,Math.floor(Math.log10(s0))),f=s0/m,s=(f<1.5?1:f<3?2:f<7?5:10)*m,o=[];for(let v=Math.ceil(a/s-1e-9)*s;v<=b+1e-9*s;v+=s)o.push(Math.abs(v)<s*1e-6?0:v);return o;}
+
+const W=[];
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.target._w)e.target._w.visible=e.isIntersecting;}),{rootMargin:'150px'});
+function widget(w){W.push(w);w.visible=false;w.el._w=w;io.observe(w.el);if(w.compute)w.compute();}
+function ui(w,k,fromInput){const u=w.ui[k],v=w.p[k];if(u.seg){u.seg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===String(v)));return;}
+ if(!fromInput)u.inp.value=u.d.log?1000*Math.log(v/u.d.min)/Math.log(u.d.max/u.d.min):v;u.out.textContent=u.d.fmt?u.d.fmt(v):String(v);}
+function controls(host,w,defs){const box=document.createElement('div');box.className='ctrls';host.appendChild(box);w.p=w.p||{};w.ui=w.ui||{};
+ for(const d of defs){const c=document.createElement('div');c.className='ctl';w.p[d.k]=d.v;
+  if(d.seg){c.innerHTML='<label><span></span></label><div class="seg"></div>';c.querySelector('span').textContent=d.label;const sg=c.querySelector('.seg');
+   for(const [v,t] of d.seg){const b=document.createElement('button');b.type='button';b.textContent=t;b.dataset.v=v;b.onclick=()=>{w.p[d.k]=typeof d.v==='number'?+v:v;ui(w,d.k);w.compute&&w.compute();};sg.appendChild(b);}
+   w.ui[d.k]={seg:sg,d,box:c};}
+  else{c.innerHTML='<label><span></span><output></output></label><input type="range">';c.querySelector('span').textContent=d.label;const inp=c.querySelector('input');
+   if(d.log){inp.min=0;inp.max=1000;inp.step=1;}else{inp.min=d.min;inp.max=d.max;inp.step=d.step;}
+   inp.setAttribute('aria-label',d.label);
+   inp.oninput=()=>{let v=d.log?d.min*Math.pow(d.max/d.min,inp.value/1000):+inp.value;if(d.log&&d.round)v=Math.round(v);w.p[d.k]=v;ui(w,d.k,true);w.compute&&w.compute();};
+   w.ui[d.k]={inp,out:c.querySelector('output'),d,box:c};}
+  box.appendChild(c);ui(w,d.k);}
+ w.set=vals=>{Object.assign(w.p,vals);for(const k in w.ui)ui(w,k);w.compute&&w.compute();w.reset&&w.reset();};}
+function presets(host,w,list){const bar=document.createElement('div');bar.className='presets';const desc=document.createElement('p');desc.className='pdesc';host.appendChild(bar);host.appendChild(desc);
+ list.forEach((p,j)=>{const b=document.createElement('button');b.type='button';b.textContent=p[0];if(!j)b.classList.add('on');b.onclick=()=>{bar.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');desc.textContent=p[2];w.set(p[1]);};bar.appendChild(b);});
+ desc.textContent=list[0][2];}
+function cards(host,n){const out=[];for(let i=0;i<n;i++){const c=document.createElement('div');c.className='card';c.innerHTML='<div class="k"></div><div class="v"></div><div class="i"></div>';host.appendChild(c);out.push(c);}return out;}
+function sc(c,k,v,i,col){c.children[0].textContent=k;c.children[1].textContent=v;c.children[1].style.color=col||'';c.children[2].textContent=i;}
+
+// ---------- Chapter 3: CAN FD ----------
+{
+const root=$('#s3'),w={el:root},S={u:0};
+const cv=root.querySelector('.fd');
+controls(root.querySelector('.cbox'),w,[
+ {k:'N',label:'Payload',seg:[['8','8 B'],['16','16 B'],['32','32 B'],['64','64 B']],v:64},
+ {k:'nom',label:'Nominal (arbitration) rate',seg:[['500000','500k'],['1000000','1M']],v:500000},
+ {k:'dr',label:'Data rate (FD, with BRS)',seg:[['2000000','2M'],['5000000','5M'],['8000000','8M']],v:2000000},
+ {k:'brs',label:'Bit rate switch',seg:[['on','On'],['off','Off']],v:'on'}]);
+presets(root.querySelector('.pbox'),w,[
+ ['64 B at 2 Mbit/s',{N:64,nom:500000,dr:2000000,brs:'on'},'Classic needs 8 frames and 8 arbitrations. FD sends one frame, data at 4× speed.'],
+ ['64 B, no BRS',{N:64,nom:500000,dr:2000000,brs:'off'},'FD without bit rate switch: still faster, only because one header replaces eight.'],
+ ['8 B at 5 Mbit/s',{N:8,nom:500000,dr:5000000,brs:'on'},'Small payload: the slow header and end dominate. Gain is modest.'],
+ ['64 B at 8 Mbit/s',{N:64,nom:1000000,dr:8000000,brs:'on'},'Aggressive: needs short stubs and good transceivers. Bytes fly by.']]);
+const cs=cards(root.querySelector('.cards'),4);
+w.reset=()=>{S.u=0;};
+w.compute=function(){const {N,nom}=w.p,fr=w.p.brs==='on'?w.p.dr:nom,us=1e6;
+ const cl=[];let t=0,left=N;while(left>0){const n=Math.min(8,left);left-=n;const f={t0:t,seg:[[19,'dom'],[8*n,'data'],[28,'rec']],bytes:n};let tt=t;f.segs=f.seg.map(([b,c])=>{const s={a:tt,b:tt+b/nom*us,c,bits:b};tt=s.b;return s;});f.t1=tt;cl.push(f);t=tt;}
+ const crc=N<=16?27:32,nf={t0:0};let tt=0;
+ nf.segs=[[17,'dom',nom],[5,'fast',fr],[8*N,'data',fr],[crc,'fast',fr],[13,'rec',nom]].map(([b,c,r])=>{const s={a:tt,b:tt+b/r*us,c,bits:b};tt=s.b;return s;});nf.t1=tt;
+ w.d={cl,fd:nf,tC:t,tF:tt,fr};w.dirty=true;};
+w.step=dt=>{S.u=(S.u+dt/4)%1.15;};
+const bytesAt=(segs,tc,n0)=>{let b=0;for(const s of segs)if(s.c==='data')b+=clamp((tc-s.a)/(s.b-s.a),0,1)*s.bits/8;return b;};
+w.draw=function(){const d=w.d,{g,w:W,h:H}=fit(cv),L=96,R=12,pw=W-L-R,tmax=Math.max(d.tC,d.tF)*1.04,X=t=>L+t/tmax*pw,tc=Math.min(S.u,1)*tmax;
+ const rows=[['Classic CAN',38],['CAN FD',118]],bh=44;
+ const fill=c=>c==='dom'?C.dom:c==='data'?C.data:c==='fast'?C.fast:C.rec;
+ rows.forEach(([n,y])=>txt(g,n,8,y+bh/2,C.ink,{s:13}));
+ const drawSegs=(segs,y)=>{for(const s of segs){g.fillStyle=fill(s.c);g.globalAlpha=s.c==='rec'?1:.85;g.fillRect(X(s.a),y,Math.max(1,X(s.b)-X(s.a)-.5),bh);g.globalAlpha=1;}};
+ d.cl.forEach((f,i)=>{drawSegs(f.segs,rows[0][1]);g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(X(f.t1),rows[0][1]-2);g.lineTo(X(f.t1),rows[0][1]+bh+2);g.stroke();if(X(f.t1)-X(f.t0)>34)txt(g,'#'+(i+1),(X(f.t0)+X(f.t1))/2,rows[0][1]-9,C.mut,{s:10,a:'center',b:false});});
+ drawSegs(d.fd.segs,rows[1][1]);
+ const ds=d.fd.segs[2];if(X(ds.b)-X(ds.a)>60)txt(g,d.fd.segs[2].bits/8+' bytes',(X(ds.a)+X(ds.b))/2,rows[1][1]+bh/2,'#fff',{s:12,a:'center'});
+ const sw=d.fd.segs[1].a;if(w.p.brs==='on'){g.strokeStyle=C.fast;g.lineWidth=1.5;g.setLineDash([3,3]);g.beginPath();g.moveTo(X(sw),rows[1][1]-14);g.lineTo(X(sw),rows[1][1]+bh+14);g.stroke();g.setLineDash([]);txt(g,'BRS: switch to '+fnum(d.fr/1e6)+' Mbit/s',X(sw)+4,rows[1][1]-8,C.fast,{s:11});}
+ // axis
+ const ay=H-28;g.strokeStyle='#d5d9de';g.lineWidth=1;g.beginPath();g.moveTo(L,ay);g.lineTo(L+pw,ay);g.stroke();
+ for(const v of ticks(0,tmax,W<500?4:8)){const x=X(v);g.beginPath();g.moveTo(x,ay);g.lineTo(x,ay+4);g.stroke();txt(g,fnum(v)+(v===0?'':' µs'),x,ay+14,C.mut,{s:10,a:'center',b:false});}
+ // ends
+ txt(g,fnum(d.tC)+' µs',Math.min(X(d.tC)+4,W-58),rows[0][1]+bh+12,C.ink,{s:11,mono:true});
+ txt(g,fnum(d.tF)+' µs',X(d.tF)+4,rows[1][1]+bh+12,C.ink,{s:11,mono:true});
+ // cursor & bytes delivered
+ const x=X(tc);g.strokeStyle='rgba(31,35,40,.45)';g.lineWidth=1.5;g.beginPath();g.moveTo(x,22);g.lineTo(x,ay);g.stroke();
+ const bc=d.cl.reduce((s,f)=>s+bytesAt(f.segs,tc),0),bf=bytesAt(d.fd.segs,tc);
+ txt(g,'bytes delivered: classic '+Math.floor(bc)+' · FD '+Math.floor(bf)+' / '+w.p.N,L,12,C.ink,{s:12});
+};
+w.read=function(){const d=w.d,N=w.p.N,ds=d.fd.segs[2];
+ sc(cs[0],'Classic CAN',fnum(d.tC)+' µs',d.cl.length+' frame'+(d.cl.length>1?'s':'')+', '+d.cl.length+' arbitration'+(d.cl.length>1?'s':'')+'.',C.ink);
+ sc(cs[1],'CAN FD',fnum(d.tF)+' µs','1 frame, data at '+fnum(d.fr/1e6)+' Mbit/s.',C.fast);
+ sc(cs[2],'Speed-up',(d.tC/d.tF).toFixed(1)+'×',d.tC/d.tF>3?'Big payloads gain the most: fewer headers and a fast data phase.':'Small gain: the slow parts of the frame dominate.',C.dom);
+ sc(cs[3],'Time spent on data bytes',(100*(ds.b-ds.a)/d.tF).toFixed(0)+' %','Of the FD frame. The rest is header, CRC and end of frame.',C.data);};
+widget(w);
+}
+// ---------- Chapter 4: errors ----------
+{
+const root=$('#s4'),w={el:root};
+const nodeCv=root.querySelector('.node'),tecCv=root.querySelector('.tec');
+const FP=.11,REC=12;const S={acc:0,tec:0,st:'active',hist:[],fr:[],off:0,seed:7};
+const rnd=()=>{S.seed=(S.seed*1103515245+12345)&0x7fffffff;return S.seed/0x7fffffff;};
+controls(root.querySelector('.cbox'),w,[
+ {k:'p',label:'Transmit error rate',min:0,max:100,step:1,v:15,fmt:v=>v+' %'},
+ {k:'rec',label:'After bus-off',seg:[['auto','Recover automatically'],['stay','Stay off']],v:'auto'}]);
+const rb=document.createElement('button');rb.className='btn';rb.type='button';rb.textContent='Reset node';rb.style.marginTop='10px';rb.onclick=()=>w.reset();root.querySelector('.cbox').appendChild(rb);
+presets(root.querySelector('.pbox'),w,[
+ ['Bad, 15 %',{p:15,rec:'auto'},'Above the 11 % break-even: the counter creeps up into error passive.'],
+ ['Noisy, 5 %',{p:5,rec:'auto'},'Occasional errors. Successes pull the counter back down: it stays low.'],
+ ['Broken, 100 %',{p:100,rec:'auto'},'Every send fails: 32 frames × 8 = 256 → bus-off. Then recovery, and again.'],
+ ['Healthy, 0 %',{p:0,rec:'auto'},'No errors. The counter drains to 0.']]);
+const cs=cards(root.querySelector('.cards'),3);
+w.reset=()=>{Object.assign(S,{acc:0,tec:0,st:'active',hist:[],fr:[],off:0});w.dirty=true;};
+w.step=function(dt){S.acc+=dt;while(S.acc>=FP){S.acc-=FP;
+  if(S.st==='off'){S.fr.push('off');if(w.p.rec==='auto'&&++S.off>=REC){S.tec=0;S.st='active';S.off=0;}}
+  else{const e=rnd()*100<w.p.p;S.tec=e?S.tec+8:Math.max(0,S.tec-1);S.fr.push(e?'E':'ok');if(S.tec>=256){S.tec=256;S.st='off';S.off=0;}else S.st=S.tec>=128?'passive':'active';}
+  S.hist.push(S.tec);if(S.hist.length>300)S.hist.shift();if(S.fr.length>40)S.fr.shift();}};
+const stCol=()=>S.st==='active'?C.ok:S.st==='passive'?C.warn:C.err;
+const stName=()=>S.st==='active'?'error active':S.st==='passive'?'error passive':'bus-off';
+w.draw=function(){
+ {const {g,w:W,h:H}=fit(nodeCv),L=16,R=16,pw=W-L-R,X=v=>L+v/300*pw;
+  txt(g,stName(),W/2,30,stCol(),{s:26,a:'center'});
+  txt(g,'TEC = '+S.tec,W/2,58,C.ink,{s:15,a:'center',mono:true});
+  const by=80,bh=26;
+  [[0,128,'rgba(21,128,61,.14)'],[128,256,'rgba(185,127,0,.18)'],[256,300,'rgba(214,40,57,.16)']].forEach(([a,b,c])=>{g.fillStyle=c;g.fillRect(X(a),by,X(b)-X(a),bh);});
+  g.fillStyle=stCol();g.fillRect(X(0),by+bh*.3,X(S.tec)-X(0),bh*.4);
+  for(const v of[0,128,256]){txt(g,String(v),X(v),by+bh+12,C.mut,{s:11,a:v?'center':'left',b:false});}
+  const mx=X(S.tec);g.fillStyle=C.ink;g.beginPath();g.moveTo(mx,by-2);g.lineTo(mx-6,by-11);g.lineTo(mx+6,by-11);g.fill();
+  // frames strip
+  const n=Math.min(24,Math.floor(pw/16)),sz=Math.min(22,pw/n-4),sy=by+bh+40,fr=S.fr.slice(-n),sh=(S.acc/FP)*(sz+4);
+  txt(g,'frames, newest right',L,sy-10,C.mut,{s:11,b:false});
+  fr.forEach((f,i)=>{const x=L+pw-(fr.length-i)*(sz+4)-sh+sz+4;if(x<L-2)return;g.fillStyle=f==='ok'?C.ok:f==='E'?C.err:'#d5d9de';rrect(g,x,sy,sz,sz,4);g.fill();if(f==='E')txt(g,'×',x+sz/2,sy+sz/2,'#fff',{s:13,a:'center'});});
+  const flag=S.st==='active'?'error flag: 6 dominant bits (everyone sees it)':S.st==='passive'?'error flag: 6 recessive bits (others may not notice)':w.p.rec==='auto'?'silent, waiting 128 × 11 recessive bits…':'silent until reset';
+  txt(g,flag,W/2,sy+sz+26,stCol(),{s:12,a:'center'});}
+ {const {g,w:W,h:H}=fit(tecCv),L=40,R=10,T=10,B=22,pw=W-L-R,ph=H-T-B,Y=v=>T+(1-v/290)*ph,X=i=>L+i/299*pw;
+  [[0,128,'rgba(21,128,61,.07)'],[128,256,'rgba(185,127,0,.10)'],[256,290,'rgba(214,40,57,.09)']].forEach(([a,b,c])=>{g.fillStyle=c;g.fillRect(L,Y(b),pw,Y(a)-Y(b));});
+  for(const v of[0,128,256]){g.strokeStyle=v?'#c2c7ce':'#d5d9de';g.setLineDash(v?[4,3]:[]);g.lineWidth=1;g.beginPath();g.moveTo(L,Y(v));g.lineTo(L+pw,Y(v));g.stroke();g.setLineDash([]);txt(g,String(v),L-4,Y(v),C.mut,{s:10,a:'right',b:false});}
+  txt(g,'bus-off',L+6,Y(273),C.err,{s:11});txt(g,'error passive',L+6,Y(192),C.warn,{s:11});txt(g,'error active',L+6,Y(64),C.ok,{s:11});
+  const hs=S.hist,o=300-hs.length;g.strokeStyle=C.ink;g.lineWidth=2;g.beginPath();hs.forEach((v,i)=>{const x=X(o+i),y=Y(v);i?g.lineTo(x,y):g.moveTo(x,y);});g.stroke();
+  if(hs.length){g.fillStyle=stCol();g.beginPath();g.arc(X(299),Y(hs[hs.length-1]),4,0,7);g.fill();}
+  txt(g,'← 300 frames ago',L,H-8,C.mut,{s:10,b:false});txt(g,'now',L+pw,H-8,C.mut,{s:10,a:'right',b:false});
+  g.strokeStyle='#d5d9de';g.strokeRect(L+.5,T+.5,pw-1,ph-1);}
+};
+w.read=function(){const p=w.p.p/100,drift=8*p-(1-p);
+ sc(cs[0],'State',stName(),S.st==='active'?'Normal. Takes part fully, including active error flags.':S.st==='passive'?'Still sends, but quietly: cannot destroy other frames any more.':'Disconnected from the bus. The rest of the bus keeps working.',stCol());
+ sc(cs[1],'Counter trend',(drift>=0?'+':'')+drift.toFixed(2)+' / frame',drift>0?'Climbing: more than 1 error per 9 frames.':'Falling or flat: successes win.',drift>0?C.err:C.ok);
+ sc(cs[2],'Frames to bus-off from 0',p>=1?'32':drift>0?'≈ '+Math.round(256/drift):'never','256 / 8 = 32 when every send fails.',C.ink);};
+widget(w);
+}
+
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let playing=!reduce,speed=1,last=performance.now(),fr=0;
+$('#play').textContent=playing?'Pause':'Play';
+$('#play').onclick=()=>{playing=!playing;$('#play').textContent=playing?'Pause':'Play';};
+document.querySelectorAll('#slow button').forEach(b=>b.onclick=()=>{speed=+b.dataset.v;document.querySelectorAll('#slow button').forEach(x=>x.classList.toggle('on',x===b));});
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;fr++;
+ for(const w of W){if(!w.visible)continue;try{if(playing&&w.step)w.step(dt*speed);w.draw();if(w.read&&(fr%6===0||w.dirty)){w.read();w.dirty=false;}}catch(e){console.error(e);}}
+ requestAnimationFrame(frame);}
+for(const w of W){if(w.read)w.read();}
+requestAnimationFrame(frame);
+
+}
+</script>
+</body>
+</html>

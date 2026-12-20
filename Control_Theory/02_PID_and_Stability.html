@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Control theory 2: PID and stability</title>
+<meta name="claude:search" content="Interactive explainer on control theory for electric motor control, part 2 of 4: PID and stability. Live simulations of a small motor with sliders and presets; curves and a rotor drawing replay the response.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#16191d;--muted:#5b6470;--mut:#5b6470;--line:#e3e6ea;--soft:#f5f6f8;--card:#f5f6f8;--head:#1d2126;--vec:#7b3fe4;--ref:#16191d;--pos:#1f6fd1;--spd:#d9711c;--trq:#0b7d64;--err:#d62839;--int:#7b3fe4;--noise:#a3a9b3;--ok:#15803d}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+h1,h2,h3{line-height:1.08;margin:0 0 .4em;font-weight:600}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:19px}
+.c-pos{color:var(--pos);font-weight:600}.c-spd{color:var(--spd);font-weight:600}.c-trq{color:var(--trq);font-weight:600}.c-err{color:var(--err);font-weight:600}.c-int{color:var(--int);font-weight:600}
+header{background:var(--head);color:#eef1f4;padding:30px 0 26px}
+header h1{font-size:clamp(32px,4.6vw,50px);margin-bottom:.25em}
+header p{margin:0 0 10px;color:#b9c0c8}header a{color:#cdb8ff}
+.toc{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px}.toc a{color:#eef1f4}
+.series{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:14px;color:#9aa3ae;margin:0 0 14px}.series a{color:#cdb8ff}.series b{color:#fff;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:13px;color:var(--mut);padding-top:10px;padding-bottom:2px}.legend b{font-weight:600}
+#play{font:600 14px "IBM Plex Sans",sans-serif;border:0;background:var(--ink);color:#fff;border-radius:10px;padding:0 14px;min-height:36px;cursor:pointer}
+.chap{font-size:15px;color:var(--mut);margin:0 0 6px}
+.mem{font-style:italic;color:var(--vec)!important}
+</style>
+</head>
+<body>
+<div id="pal" hidden><span data-c="ref" style="color:var(--ref)"></span><span data-c="pos" style="color:var(--pos)"></span><span data-c="spd" style="color:var(--spd)"></span><span data-c="trq" style="color:var(--trq)"></span><span data-c="err" style="color:var(--err)"></span><span data-c="int" style="color:var(--int)"></span><span data-c="noise" style="color:var(--noise)"></span><span data-c="off" style="color:#6b7280"></span><span data-c="ok" style="color:var(--ok)"></span></div>
+<header><div class="wrap">
+<nav class="series" aria-label="Series"><a href="../index.html">All topics</a> <span>·</span> <a href="01_Feedback_and_PI.html">1 · Feedback and PI</a> <span>→</span> <b aria-current="page">2 · PID and stability</b> <span>→</span> <a href="03_Digital_and_Cascade.html">3 · Digital and cascade</a> <span>→</span> <a href="04_Trajectories_and_State_Space.html">4 · Trajectories and state space</a></nav>
+<h1>PID and stability</h1>
+<p>Drag sliders, watch the motor.</p>
+<nav class="toc"><a href="#s3">3 · PID, 2nd order</a><a href="#s4">4 · Stability</a><a href="03_Digital_and_Cascade.html">Next: 3 · Digital and cascade →</a></nav>
+</div></header>
+<div class="wrap legend"><b style="color:var(--pos)">blue = position</b><b style="color:var(--spd)">orange = speed</b><b style="color:var(--trq)">green = torque</b><b style="color:var(--err)">red = error / load</b><b style="color:var(--int)">violet = integral / model</b><button id="play" type="button">Pause</button><div class="seg" id="slow"><button type="button" data-v="1" class="on">1×</button><button type="button" data-v=".4">0.4×</button><button type="button" data-v=".15">0.15×</button></div></div>
+<style>.gl{margin:14px 0 0;background:#f5f6f8;border-radius:14px;padding:10px 16px}.gl summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}.gl .loop{font:500 14px "IBM Plex Mono",monospace;margin:6px 0 10px;overflow-x:auto;white-space:nowrap}.gl .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 18px;padding-bottom:6px}.gl .g div{font-size:14px;line-height:1.35}.gl .g b{display:inline-block;min-width:2.2em;font:600 16px "IBM Plex Mono",monospace;color:#7b3fe4}</style><div class="wrap"><details class="gl"><summary>Glossary: G, K, C, T …</summary><div class="loop">r → [ C brain ] → u → [ G motor ] → ω → measured, back to C</div><div class="g"><div><b>G</b> Plant: <span style="color:#5b6470">The motor. Torque in, speed out.</span></div><div><b>K</b> Gain: <span style="color:#5b6470">Speed per torque, once settled.</span></div><div><b>τ</b> Time constant: <span style="color:#5b6470">How slow: time to 63 %.</span></div><div><b>C</b> Controller: <span style="color:#5b6470">The brain: error in, torque out.</span></div><div><b>T</b> Closed loop: <span style="color:#5b6470">All together: target in, speed out.</span></div><div><b>s</b> Rate of change: <span style="color:#5b6470">1/s = add up over time (integral).</span></div><div><b>r</b> Target: <span style="color:#5b6470">What you want.</span></div><div><b>e</b> Error: <span style="color:#5b6470">Target − actual.</span></div><div><b>u</b> Command: <span style="color:#5b6470">The torque the brain asks for.</span></div><div><b>ω</b> Speed: <span style="color:#5b6470">rad/s.</span></div><div><b>θ</b> Position: <span style="color:#5b6470">Angle in rad.</span></div><div><b>Kp Ki Kd</b> Gains: <span style="color:#5b6470">Push now · push for the past · brake on change.</span></div></div></details></div>
+<style>
+section{padding:44px 0;border-top:1px solid var(--line)}
+section .n{display:none}
+.lead{color:#3d444d;max-width:860px;margin:0 0 16px;font-size:17px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:16px;align-items:start}
+.grid2.eq{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:860px){.grid2,.grid2.eq{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border-radius:14px;padding:10px}
+canvas{display:block;width:100%}
+.cap{font-size:13px;color:var(--muted);margin:4px 4px 0}
+.ctrls{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px 22px;margin-top:14px}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--muted)}
+.ctl output{font:500 14px 'IBM Plex Mono',monospace;color:var(--ink);white-space:nowrap}
+.ctl{transition:opacity .2s}
+input[type=range]{width:100%;accent-color:var(--vec);height:32px;margin:2px 0}
+input[type=range]:focus-visible,button:focus-visible{outline:3px solid var(--vec);outline-offset:2px}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid #cfd4da;border-radius:9px;overflow:hidden;margin-top:4px}
+.seg button{border:0;border-right:1px solid #e1e4e8;background:#fff;color:var(--ink);padding:7px 11px;font:500 14px 'IBM Plex Sans',sans-serif;cursor:pointer;min-height:36px}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--ink);color:#fff}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 6px}
+.presets button{border:1px solid #cfd4da;background:#fff;border-radius:999px;padding:7px 14px;font:500 14px 'IBM Plex Sans',sans-serif;cursor:pointer;min-height:38px;color:var(--ink)}
+.presets button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pdesc{margin:0 0 12px;color:#3d444d;font-size:15px;min-height:1.5em}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:18px}
+.card{border-radius:12px;padding:12px 14px;background:var(--bg);border:1px solid var(--line)}
+.card .k{font-size:13px;color:var(--muted)}
+.card .v{font:600 clamp(22px,2.6vw,30px)/1.2 'IBM Plex Mono',monospace;margin:2px 0 4px}
+.card .i{font-size:14px;line-height:1.4}
+.explain{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:22px;margin-top:20px}
+@media(max-width:860px){.explain{grid-template-columns:minmax(0,1fr)}}
+ol.how{margin:6px 0;padding-left:22px}ol.how li{margin:4px 0}
+.formula{background:#f1ecfd;border:0;border-radius:10px;padding:12px 14px;font:15px/1.75 'IBM Plex Mono',monospace;overflow-x:auto;white-space:nowrap}
+.small{font-size:14px;color:var(--muted)}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.diag{overflow-x:auto;margin-bottom:14px}.diag svg{min-width:640px;width:100%;height:auto;display:block}
+</style>
+<style>.cheat{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:10px}.cheat>div{background:var(--card);border-radius:12px;padding:14px 16px}.cheat h3{margin:0 0 4px}.cheat p{margin:4px 0 0;font-size:15px}</style>
+<section id="s3"><div class="wrap">
+<p class="chap">Chapter 3</p>
+<h2><span class="n">3</span>PID and second order</h2>
+<p class="lead">Position = mass on a spring. <b>P = spring, D = damper.</b></p>
+<div class="pbox"></div>
+<div class="grid2">
+<div class="panel"><canvas class="mot" style="height:220px"></canvas><canvas class="sp" style="height:170px"></canvas><p class="cap">Poles of the closed loop (×). Left = stable. On the dashed rays ζ = 0.7.</p></div>
+<div class="panel"><canvas class="pl" style="height:220px"></canvas><canvas class="pl" style="height:160px"></canvas></div>
+</div>
+<div class="cbox"></div>
+<div class="cards"></div>
+<div class="explain">
+<div><ol class="how"><li>Kp → ωn (speed).</li><li>Kd → ζ (damping). ζ ≈ 0.7 → ~5 % overshoot.</li><li>Ki → no load error.</li><li>D amplifies noise → filter it.</li></ol></div>
+<div><div class="formula">θ/θr ≈ ωn² / (s² + 2ζωn·s + ωn²)<br>ωn = √(K·Kp / τ)<br>ζ = (1 + K·Kd) / (2·√(τ·K·Kp))<br>overshoot = e^(−πζ / √(1−ζ²))</div></div>
+</div>
+</div></section>
+<section id="s4"><div class="wrap">
+<p class="chap">Chapter 4</p>
+<h2><span class="n">4</span>Stability: Bode plot, phase margin, delay</h2>
+<p class="lead">Where |L| = 0 dB, phase must stay above −180°. The gap = <span class="c-int">phase margin</span>. Delay eats phase.</p>
+<div class="pbox"></div>
+<div class="grid2 eq">
+<div class="panel"><canvas class="bm" style="height:170px"></canvas><canvas class="bp" style="height:190px"></canvas><p class="cap">Speed loop, PI + 2 ms torque-loop lag + delay Td. Grey dashed = phase without the delay.</p></div>
+<div class="panel"><canvas class="pl" style="height:210px"></canvas><canvas class="pl" style="height:150px"></canvas></div>
+</div>
+<div class="cbox"></div>
+<div class="cards"></div>
+<div class="explain">
+<div><ol class="how"><li>Low ω: |L| ≫ 1, errors crushed.</li><li>ωc ≈ bandwidth.</li><li>PM 45–60°, ζ ≈ PM/100.</li><li>Delay costs ωc·Td.</li></ol></div>
+<div><div class="formula">L(jω) = C(jω)·G(jω)·e^(−jωTd)<br>PM = 180° + ∠L(jωc)<br>phase lost to delay = ωc·Td·180/π [°]</div></div>
+</div>
+</div></section>
+<section id="cheat"><div class="wrap"><h2>Cheat sheet</h2><div class="cheat"><div><h3>Kp</h3><p>Spring: sets ωn. More = faster, more overshoot.</p><p class="mem">Spring.</p></div><div><h3>Kd</h3><p>Damper: sets ζ. Amplifies noise, so filter it.</p><p class="mem">Damper, with earplugs.</p></div><div><h3>Phase margin</h3><p>Gap to −180° at crossover. Aim 45–60°. ζ ≈ PM/100.</p><p class="mem">Leave room before −180.</p></div><div><h3>Delay</h3><p>Costs ωc·Td of phase. Faster loop, bigger cost.</p><p class="mem">Fast loops hate waiting.</p></div></div><p style="margin-top:26px">Next: <a href="03_Digital_and_Cascade.html" style="color:var(--vec)">3 · Digital and cascade →</a></p></div></section>
+
+<footer class="wrap" style="padding:18px 20px 40px;font-size:13px;color:var(--mut)">Simplified model, illustrative values: K = 20 rad/s per N·m, τ = 0.25 s (J = 0.0125 kg·m², b = 0.05 N·m·s). Rules of thumb (5–10× loop ratio, 45–60° phase margin) are starting points, not laws.</footer>
+<script>
+{
+
+'use strict';
+const $=s=>document.querySelector(s);
+const K0=20,TAU0=.25,J0=TAU0/K0,B0=1/K0,VS=.1;
+const FONT="'IBM Plex Sans', system-ui, sans-serif";
+const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+const C={};
+document.querySelectorAll('#pal span').forEach(s=>C[s.dataset.c]=getComputedStyle(s).color);
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(r){let u=0;while(u===0)u=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*r());}
+const ix=(d,tp)=>clamp(Math.round(tp/d.dt),0,d.t.length-1);
+const at=(d,key,t)=>d[key][ix(d,t)];
+const fnum=v=>String(+(+v).toPrecision(3));
+function range(arrs,o={}){const zero=o.zero!==false,pad=o.pad??.08,min=o.min??1e-6;let a=Infinity,b=-Infinity;for(const y of arrs)for(const v of y){if(v===v&&isFinite(v)){if(v<a)a=v;if(v>b)b=v;}}if(!isFinite(a)){a=0;b=1;}if(zero){a=Math.min(a,0);b=Math.max(b,0);}if(b-a<min){const m=(a+b)/2;a=m-min/2;b=m+min/2;}const p=(b-a)*pad;a-=p;b+=p;if(o.lo!=null)a=Math.max(a,o.lo);if(o.hi!=null)b=Math.min(b,o.hi);return[a,b];}
+function maxAbs(y,from=0,to=y.length){let m=0;for(let i=from;i<to;i++)if(Math.abs(y[i])>m)m=Math.abs(y[i]);return m;}
+function rms(y,from,to){let s=0,m=0,n=0;for(let i=from;i<to;i++){m+=y[i];n++;}m/=n||1;for(let i=from;i<to;i++)s+=(y[i]-m)**2;return Math.sqrt(s/(n||1));}
+
+function fit(cv){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1,w=Math.max(1,Math.round(r.width*d)),h=Math.max(1,Math.round(r.height*d));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,r.width,r.height);return{g,w:r.width,h:r.height};}
+function ticks(a,b,n){if(!(b>a))return[a];const s0=(b-a)/n,m=Math.pow(10,Math.floor(Math.log10(s0))),f=s0/m,s=(f<1.5?1:f<3?2:f<7?5:10)*m,o=[];for(let v=Math.ceil(a/s-1e-9)*s;v<=b+1e-9*s;v+=s)o.push(Math.abs(v)<s*1e-6?0:v);return o;}
+
+function plot(cv,o){
+ const {g,w,h}=fit(cv);
+ const L=44,R=10,T=6,B=o.xlab===false?6:20,pw=w-L-R,ph=h-T-B;
+ const t0=o.t0??0,t1=o.t1,y0=o.y0,y1=o.y1,lg=o.xlog,l0=lg?Math.log10(t0):0,l1=lg?Math.log10(t1):0;
+ const X=lg?t=>L+(Math.log10(t)-l0)/(l1-l0)*pw:t=>L+(t-t0)/(t1-t0)*pw;
+ const Y=y=>T+(1-(y-y0)/(y1-y0))*ph;
+ g.font='11px '+FONT;g.lineWidth=1;g.strokeStyle='#eceef1';g.fillStyle='#7d858f';g.textAlign='right';g.textBaseline='middle';
+ for(const v of(o.yticks||ticks(y0,y1,ph<90?2:4))){const y=Y(v);g.beginPath();g.moveTo(L,y);g.lineTo(L+pw,y);g.stroke();g.fillText(fnum(v),L-5,y);}
+ let xt;if(lg){xt=[];for(let e=Math.ceil(l0);e<=l1;e++)xt.push(Math.pow(10,e));}else xt=ticks(t0,t1,pw<360?4:7);
+ g.textBaseline='top';
+ xt.forEach((v,k)=>{const x=X(v);g.beginPath();g.moveTo(x,T);g.lineTo(x,T+ph);g.stroke();if(o.xlab!==false){const last=k===xt.length-1;g.textAlign=last&&x>L+pw-30?'right':'center';g.fillText(fnum(v)+(last?(o.xu??' s'):''),last&&x>L+pw-30?L+pw:x,T+ph+4);}});
+ if(o.bands)for(const b of o.bands){const ya=Y(Math.min(b.hi,y1)),yb=Y(Math.max(b.lo,y0));if(yb>ya){g.fillStyle=b.c;g.fillRect(L,ya,pw,yb-ya);}}
+ if(y0<0&&y1>0){g.strokeStyle='#b9bec6';g.beginPath();g.moveTo(L,Y(0));g.lineTo(L+pw,Y(0));g.stroke();}
+ g.strokeStyle='#d5d9de';g.strokeRect(L+.5,T+.5,pw-1,ph-1);
+ g.save();g.beginPath();g.rect(L,T,pw,ph);g.clip();
+ const sp=y1-y0,dots=[];let off=false;
+ for(const s of o.series){const t=s.t||o.t,y=s.y,n=Math.min(t.length,y.length);if(!n)continue;
+  let lim=s.lim;if(lim==null&&o.play!=null&&!s.static){const dts=(t[n-1]-t[0])/(n-1);lim=clamp(Math.round((o.play-t[0])/dts),0,n-1);}
+  const path=m=>{g.beginPath();let pv=null;for(let i=0;i<=m;i++){const v=y[i];if(v!==v){pv=null;continue;}const px=X(t[i]),py=Y(clamp(v,y0-sp,y1+sp));if(pv===null)g.moveTo(px,py);else{if(s.step)g.lineTo(px,pv);g.lineTo(px,py);}pv=py;}g.stroke();};
+  g.strokeStyle=s.c;g.lineWidth=s.w||2;g.setLineDash(s.dash||[]);g.lineJoin='round';
+  if(lim!=null){g.globalAlpha=.2;path(n-1);g.globalAlpha=1;path(lim);if(!s.nodot)dots.push([t[lim],y[lim],s.c]);}else path(n-1);
+  g.setLineDash([]);
+  if(s.note&&!off)for(let i=0;i<n;i++){if(y[i]>y1||y[i]<y0){off=true;break;}}
+ }
+ if(o.play!=null){const x=X(o.play);g.strokeStyle='rgba(31,35,40,.28)';g.lineWidth=1;g.beginPath();g.moveTo(x,T);g.lineTo(x,T+ph);g.stroke();}
+ for(const [dx,dv,dc] of dots){if(dv!==dv)continue;g.fillStyle=dc;g.beginPath();g.arc(X(dx),Y(clamp(dv,y0,y1)),3.6,0,7);g.fill();}
+ if(o.extra)o.extra(g,X,Y);
+ g.restore();
+ g.font='600 12px '+FONT;g.textBaseline='top';g.textAlign='left';let lx=L+6;
+ for(const l of(o.labels||[])){const tw=g.measureText(l[0]).width;if(lx+tw>L+pw)break;g.fillStyle='rgba(255,255,255,.88)';g.fillRect(lx-3,T+2,tw+6,16);g.fillStyle=l[1];g.fillText(l[0],lx,T+4);lx+=tw+12;}
+ if(off){g.textAlign='right';g.fillStyle=C.err;g.font='600 11px '+FONT;g.fillStyle='rgba(255,255,255,.88)';const tx='spikes off the scale = "infinite"',tw=g.measureText(tx).width;g.fillRect(L+pw-tw-10,T+ph-19,tw+6,15);g.fillStyle=C.err;g.fillText(tx,L+pw-7,T+ph-17);}
+}
+
+function drawMotor(cv,o){
+ const {g,w,h}=fit(cv);const items=o.text||[];g.font='600 13px '+FONT;
+ const tw=items.reduce((s,it)=>s+g.measureText(it[0]).width+14,0);const rows=tw>w-8?items.length:1,th=rows*18+8;
+ const R=Math.max(20,Math.min(w/2,(h-th)/2)-28),cx=w/2,cy=(h-th)/2+4;
+ const arc=(val,max,col,rad)=>{const f=clamp(Math.abs(val)/max,0,1);if(f<.01)return;const dir=val>0?1:-1,a0=-Math.PI/2,a1=a0-dir*f*Math.PI*.95;
+  g.strokeStyle=col;g.lineWidth=5;g.lineCap='round';g.beginPath();g.arc(cx,cy,rad,a0,a1,dir>0);g.stroke();
+  const ex=cx+Math.cos(a1)*rad,ey=cy+Math.sin(a1)*rad,tx=dir>0?Math.sin(a1):-Math.sin(a1),ty=dir>0?-Math.cos(a1):Math.cos(a1);
+  g.fillStyle=col;g.beginPath();g.moveTo(ex+tx*10,ey+ty*10);g.lineTo(ex-ty*6,ey+tx*6);g.lineTo(ex+ty*6,ey-tx*6);g.closePath();g.fill();};
+ g.fillStyle='#eef0f3';g.beginPath();g.arc(cx,cy,R+10,0,7);g.fill();g.strokeStyle='#c9ced6';g.lineWidth=1;g.stroke();
+ for(let k=0;k<12;k++){const a=k*Math.PI/6;g.beginPath();g.moveTo(cx+Math.cos(a)*(R+3),cy+Math.sin(a)*(R+3));g.lineTo(cx+Math.cos(a)*(R+9),cy+Math.sin(a)*(R+9));g.stroke();}
+ if(o.trq!=null)arc(o.trq,o.tmax,C.trq,R+19);
+ if(o.tl)arc(-o.tl,o.tmax,C.err,R+19);
+ const ph=-Math.PI/2-o.ang;
+ g.fillStyle='#fff';g.strokeStyle='#9aa1aa';g.lineWidth=1.5;g.beginPath();g.arc(cx,cy,R,0,7);g.fill();g.stroke();
+ g.strokeStyle='#dde1e6';g.lineWidth=7;g.lineCap='round';for(let k=0;k<3;k++){const a=ph+k*2*Math.PI/3+Math.PI/3;g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(a)*R*.78,cy+Math.sin(a)*R*.78);g.stroke();}
+ if(o.ref!=null&&o.ref===o.ref){const a=-Math.PI/2-o.ref;g.setLineDash([5,4]);g.strokeStyle=C.ref;g.lineWidth=2;g.lineCap='butt';g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(a)*(R+9),cy+Math.sin(a)*(R+9));g.stroke();g.setLineDash([]);}
+ if(o.load!=null){const a=-Math.PI/2-o.load;g.strokeStyle=C.err;g.lineWidth=2;g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(a)*(R+6),cy+Math.sin(a)*(R+6));g.stroke();g.fillStyle=C.err;g.beginPath();g.arc(cx+Math.cos(a)*(R+6),cy+Math.sin(a)*(R+6),5,0,7);g.fill();}
+ g.strokeStyle=C.pos;g.lineWidth=5;g.lineCap='round';g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(ph)*(R-6),cy+Math.sin(ph)*(R-6));g.stroke();
+ g.fillStyle='#23272d';g.beginPath();g.arc(cx,cy,5,0,7);g.fill();
+ g.font='600 13px '+FONT;g.textBaseline='middle';
+ if(rows===1){let x=(w-tw)/2+7;for(const it of items){g.fillStyle=it[1];g.textAlign='left';g.fillText(it[0],x,h-th/2);x+=g.measureText(it[0]).width+14;}}
+ else items.forEach((it,k)=>{g.fillStyle=it[1];g.textAlign='center';g.fillText(it[0],w/2,h-th+13+k*18);});
+}
+
+function drawS(cv,poles,obs){
+ const {g,w,h}=fit(cv);const all=poles.concat(obs||[]);let R=4,Rr=0;for(const p of all){R=Math.max(R,Math.abs(p[0])*1.15,Math.abs(p[1])*1.15);Rr=Math.max(Rr,p[0]*1.3);}Rr=Math.max(Rr,.3*R);
+ const pad=12,pw=w-2*pad,ph=h-2*pad,sc=Math.min(pw/(R+Rr),ph/(2*R)),lx=pad+(pw-(R+Rr)*sc)/2,ox=lx+R*sc,oy=h/2;
+ const X=x=>ox+x*sc,Y=y=>oy-y*sc;
+ g.fillStyle='rgba(21,128,61,.07)';g.fillRect(X(-R),Y(R),R*sc,2*R*sc);g.fillStyle='rgba(220,38,38,.07)';g.fillRect(ox,Y(R),Rr*sc,2*R*sc);
+ g.strokeStyle='#b9bec6';g.lineWidth=1;g.beginPath();g.moveTo(X(-R),oy);g.lineTo(X(Rr),oy);g.moveTo(ox,Y(R));g.lineTo(ox,Y(-R));g.stroke();
+ const an=Math.acos(.7);g.setLineDash([3,3]);g.strokeStyle='#c2c7ce';g.beginPath();g.moveTo(ox,oy);g.lineTo(X(-R*Math.cos(an)),Y(R*Math.sin(an)));g.moveTo(ox,oy);g.lineTo(X(-R*Math.cos(an)),Y(-R*Math.sin(an)));g.stroke();g.setLineDash([]);
+ g.font='11px '+FONT;g.textBaseline='top';g.textAlign='left';g.fillStyle=C.ok;g.fillText('stable',X(-R)+4,Y(R)+3);g.fillStyle='#7d858f';g.textAlign='right';g.fillText('Re →',X(Rr)-3,oy+3);g.textAlign='left';g.fillText('Im',ox+4,Y(R)+3);
+ g.fillText('−'+fnum(R),X(-R)+2,oy+3);
+ g.lineWidth=2.5;g.strokeStyle=C.pos;for(const p of poles){const x=X(p[0]),y=Y(p[1]);g.beginPath();g.moveTo(x-6,y-6);g.lineTo(x+6,y+6);g.moveTo(x+6,y-6);g.lineTo(x-6,y+6);g.stroke();}
+ g.strokeStyle=C.int;for(const p of(obs||[])){g.beginPath();g.arc(X(p[0]),Y(p[1]),6,0,7);g.stroke();}
+}
+
+function polyRoots(c){const n=c.length-1;if(n<1)return[];const a=c.map(v=>v/c[0]);const rad=1+Math.max(...a.slice(1).map(Math.abs));const zr=[],zi=[];
+ for(let k=0;k<n;k++){const an=2*Math.PI*k/n+.4;zr.push(rad*Math.cos(an));zi.push(rad*Math.sin(an));}
+ for(let it=0;it<800;it++){let md=0;for(let i=0;i<n;i++){let pr=1,pi=0;for(let k=1;k<=n;k++){const t=pr*zr[i]-pi*zi[i];pi=pr*zi[i]+pi*zr[i];pr=t+a[k];}
+  let dr=1,di=0;for(let j=0;j<n;j++){if(j===i)continue;const xr=zr[i]-zr[j],xi=zi[i]-zi[j],t=dr*xr-di*xi;di=dr*xi+di*xr;dr=t;}
+  const den=dr*dr+di*di||1e-30,qr=(pr*dr+pi*di)/den,qi=(pi*dr-pr*di)/den;zr[i]-=qr;zi[i]-=qi;md=Math.max(md,Math.hypot(qr,qi));}
+  if(md<1e-12)break;}
+ return zr.map((r,i)=>[r,Math.abs(zi[i])<1e-6*Math.max(1,Math.abs(r))?0:zi[i]]);}
+const fmtPoles=ps=>ps.map(p=>p[1]===0?fnum(p[0]):(fnum(p[0])+(p[1]>0?' + ':' − ')+fnum(Math.abs(p[1]))+'j')).join(',  ');
+
+function profile(type,d,vmax,amax,jmax,dt,t0,N){
+ const v=new Float64Array(N),i0=Math.round(t0/dt);
+ if(type==='step'){if(i0<N)v[i0]=d/dt;}
+ else if(type==='ramp'){const n=Math.floor(d/vmax/dt);for(let k=0;k<n&&i0+k<N;k++)v[i0+k]=vmax;if(i0+n<N)v[i0+n]=(d-n*vmax*dt)/dt;}
+ else{let ta=vmax/amax,vp=vmax,tc;if(d<vmax*vmax/amax){ta=Math.sqrt(d/amax);vp=amax*ta;tc=0;}else tc=(d-vmax*vmax/amax)/vmax;const tt=2*ta+tc;
+  for(let k=i0;k<N;k++){const t=(k-i0+.5)*dt;v[k]=t<ta?amax*t:t<ta+tc?vp:t<tt?Math.max(0,amax*(tt-t)):0;}
+  if(type==='scurve'){const n=Math.max(1,Math.round(amax/jmax/dt)),s=new Float64Array(N+1);for(let k=0;k<N;k++)s[k+1]=s[k]+v[k];for(let k=0;k<N;k++)v[k]=(s[k+1]-s[Math.max(0,k+1-n)])/n;}}
+ const p=new Float64Array(N),a=new Float64Array(N),j=new Float64Array(N);let acc=0;
+ for(let k=0;k<N;k++){acc+=v[k]*dt;p[k]=acc;a[k]=k?(v[k]-v[k-1])/dt:0;j[k]=k?(a[k]-a[k-1])/dt:0;}
+ return{p,v,a,j};}
+function pdur(type,d,vmax,amax,jmax){if(type==='step')return 0;if(type==='ramp')return d/vmax;const tt=d<vmax*vmax/amax?2*Math.sqrt(d/amax):d/vmax+vmax/amax;return type==='scurve'?tt+amax/jmax:tt;}
+
+function cascade(p){
+ const dt=p.dt,N=Math.round(p.T/dt)+1,dec=p.dec||1,Kpv=p.wv*TAU0/K0,Kiv=Kpv/TAU0,ai=1-Math.exp(-p.wi*dt),m=1+(p.merr||0);
+ const prof=p.mode==='position'?profile(p.ptype||'trap',p.d,p.vmax,p.amax,1e9,dt,p.t0,N):null;
+ let th=0,w=0,Tq=0,I=0;const o={dt:dt*dec,t:[],th:[],w:[],T:[],thr:[],wr:[],Tff:[],Tc:[]};
+ for(let i=0;i<N;i++){const t=i*dt,TL=t>=p.tL?p.load:0;let Tc,wr=NaN,thr=NaN,tff=0;
+  if(p.mode==='torque')Tc=t>=p.t0?p.target:0;
+  else{let wc;
+   if(p.mode==='position'){thr=prof.p[i];const vr=prof.v[i],ar=prof.a[i];wc=p.wp*(thr-th)+(p.ff!=='none'?vr:0);if(p.ff==='va')tff=m*(J0*ar+B0*vr);}
+   else wc=t>=p.t0?p.target:0;
+   wr=wc;const e=wc-w,uu=Kpv*e+I+tff;Tc=clamp(uu,-p.umax,p.umax);
+   if(!(uu!==Tc&&Math.sign(e)===Math.sign(uu)))I+=Kiv*e*dt;}
+  Tc=clamp(Tc,-p.umax,p.umax);
+  if(i%dec===0){o.t.push(t);o.th.push(th);o.w.push(w);o.T.push(Tq);o.thr.push(thr);o.wr.push(wr);o.Tff.push(tff);o.Tc.push(Tc);}
+  Tq+=(Tc-Tq)*ai;w+=dt*(-w+K0*(Tq-TL))/TAU0;th+=w*dt;}
+ return o;}
+
+
+const W=[];
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.target._w)e.target._w.visible=e.isIntersecting;}),{rootMargin:'150px'});
+function widget(w){W.push(w);w.visible=false;w.el._w=w;io.observe(w.el);w.compute();}
+function ui(w,k,fromInput){const u=w.ui[k],v=w.p[k];if(u.seg){u.seg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===String(v)));return;}
+ if(!fromInput)u.inp.value=u.d.log?1000*Math.log(v/u.d.min)/Math.log(u.d.max/u.d.min):v;u.out.textContent=u.d.fmt?u.d.fmt(v):String(v);}
+function controls(host,w,defs){const box=document.createElement('div');box.className='ctrls';host.appendChild(box);w.p=w.p||{};w.ui=w.ui||{};
+ for(const d of defs){const c=document.createElement('div');c.className='ctl';w.p[d.k]=d.v;
+  if(d.seg){c.innerHTML='<label><span></span></label><div class="seg"></div>';c.querySelector('span').textContent=d.label;const sg=c.querySelector('.seg');
+   for(const [v,t] of d.seg){const b=document.createElement('button');b.type='button';b.textContent=t;b.dataset.v=v;b.onclick=()=>{w.p[d.k]=v;ui(w,d.k);w.compute();};sg.appendChild(b);}
+   w.ui[d.k]={seg:sg,d,box:c};}
+  else{c.innerHTML='<label><span></span><output></output></label><input type="range">';c.querySelector('span').textContent=d.label;const inp=c.querySelector('input');
+   if(d.log){inp.min=0;inp.max=1000;inp.step=1;}else{inp.min=d.min;inp.max=d.max;inp.step=d.step;}
+   inp.setAttribute('aria-label',d.label);
+   inp.oninput=()=>{w.p[d.k]=d.log?d.min*Math.pow(d.max/d.min,inp.value/1000):+inp.value;ui(w,d.k,true);w.compute();};
+   w.ui[d.k]={inp,out:c.querySelector('output'),d,box:c};}
+  box.appendChild(c);ui(w,d.k);}
+ w.set=vals=>{Object.assign(w.p,vals);for(const k in w.ui)ui(w,k);w.compute();};}
+function presets(host,w,list){const bar=document.createElement('div');bar.className='presets';const desc=document.createElement('p');desc.className='pdesc';host.appendChild(bar);host.appendChild(desc);
+ list.forEach((p,j)=>{const b=document.createElement('button');b.type='button';b.textContent=p[0];if(!j)b.classList.add('on');b.onclick=()=>{bar.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');desc.textContent=p[2];w.set(p[1]);};bar.appendChild(b);});
+ desc.textContent=list[0][2];}
+function cards(host,n){const out=[];for(let i=0;i<n;i++){const c=document.createElement('div');c.className='card';c.innerHTML='<div class="k"></div><div class="v"></div><div class="i"></div>';host.appendChild(c);out.push(c);}return out;}
+function sc(c,k,v,i,col){c.children[0].textContent=k;c.children[1].textContent=v;c.children[1].style.color=col||'';c.children[2].textContent=i;}
+const fade=(w,k,on)=>{w.ui[k].box.style.opacity=on?1:.38;};
+const loadLine=(tL,label)=>(g,X)=>{const x=X(tL);g.strokeStyle=C.err;g.lineWidth=1.2;g.setLineDash([3,3]);g.beginPath();g.moveTo(x,0);g.lineTo(x,2000);g.stroke();g.setLineDash([]);if(label){g.fillStyle=C.err;g.font='600 11px '+FONT;g.textAlign='left';g.textBaseline='top';g.fillText(label,x+4,24);}};
+
+
+{
+{
+const root=$('#s3'),w={el:root,T:3};
+const mot=root.querySelector('.mot'),spc=root.querySelector('.sp'),[c1,c2]=root.querySelectorAll('.pl');
+controls(root.querySelector('.cbox'),w,[
+ {k:'Kp',label:'Kp (spring)',min:.1,max:5,step:.05,v:1.25,fmt:v=>v.toFixed(2)+' N·m/rad'},
+ {k:'Kd',label:'Kd (damper)',min:0,max:.4,step:.005,v:.125,fmt:v=>v.toFixed(3)},
+ {k:'Ki',label:'Ki (integral)',min:0,max:6,step:.1,v:0,fmt:v=>v.toFixed(1)},
+ {k:'noise',label:'Sensor noise',min:0,max:.006,step:.0002,v:.001,fmt:v=>(v*1000).toFixed(1)+' mrad'},
+ {k:'fc',label:'D filter cutoff',min:5,max:500,log:true,v:100,fmt:v=>v.toFixed(0)+' Hz'}]);
+presets(root.querySelector('.pbox'),w,[
+ ['PD, ζ ≈ 0.7',{Kp:1.25,Kd:.125,Ki:0,noise:.001,fc:100},'Classic damping: about 5 % overshoot. But the load at 1.6 s leaves a position error.'],
+ ['P only',{Kp:1.25,Kd:0,Ki:0,noise:.001,fc:100},'A spring and hardly any damper: it rings.'],
+ ['PID',{Kp:1.25,Kd:.125,Ki:2,noise:.001,fc:100},'The integral removes the load error. The cost is a bit more overshoot.'],
+ ['Noisy D',{Kp:1.25,Kd:.3,Ki:0,noise:.004,fc:500},'Big Kd with little filtering: the torque turns into noise. Lower fc or Kd.']]);
+const cs=cards(root.querySelector('.cards'),5);
+w.compute=function(){const {Kp,Kd,Ki,noise,fc}=w.p,dt=.001,N=Math.round(w.T/dt)+1,t0=.1,tL=1.6,TL=.3,umax=10,R=rng(7),al=1-Math.exp(-2*Math.PI*fc*dt);
+ let th=0,om=0,I=0,df=0,ym=0;const d={dt,t:[],th:[],u:[],r:[]};
+ for(let i=0;i<N;i++){const t=i*dt,r=t>=t0?1:0,y=th+noise*gauss(R),raw=i?(y-ym)/dt:0;ym=y;df+=al*(raw-df);
+  const e=r-y,uu=Kp*e+I-Kd*df,u=clamp(uu,-umax,umax);if(!(uu!==u&&Math.sign(e)===Math.sign(uu)))I+=Ki*e*dt;
+  d.t.push(t);d.th.push(th);d.u.push(u);d.r.push(r);om+=dt*(-om+K0*(u-(t>=tL?TL:0)))/TAU0;th+=om*dt;}
+ const wn=Math.sqrt(K0*Kp/TAU0),z=(1+K0*Kd)/(2*Math.sqrt(TAU0*K0*Kp)),pred=z<1?100*Math.exp(-Math.PI*z/Math.sqrt(1-z*z)):0;
+ const iL=ix(d,tL),os=Math.max(0,(Math.max(...d.th.slice(0,iL))-1)*100),le=(1-d.th.slice(-100).reduce((a,b)=>a+b,0)/100)*1000,un=rms(d.u,ix(d,1.1),ix(d,1.55));
+ d.poles=polyRoots(Ki>0?[TAU0,1+K0*Kd,K0*Kp,K0*Ki]:[TAU0,1+K0*Kd,K0*Kp]);d.ur=range([d.u],{min:1,lo:-10.5,hi:10.5});w.d=d;
+ sc(cs[0],'ωn (stiffness)',wn.toFixed(1)+' rad/s','Settles in about 4/(ζ·ωn) = '+(4000/(z*wn)).toFixed(0)+' ms.',C.pos);
+ sc(cs[1],'ζ (damping)'+(Ki>0?', PD part':''),z.toFixed(2),z<.4?'Rings: too little damping.':z<.6?'Some ringing.':z<.9?'Well damped. 0.7 is the classic choice.':z<=1.1?'Critically damped: no overshoot.':'Overdamped: sluggish.',C.int);
+ sc(cs[2],'Overshoot',os.toFixed(1)+' %','Predicted from ζ: '+pred.toFixed(1)+' %'+(Ki>0?' (the integral adds some).':'.'),C.pos);
+ sc(cs[3],'Error under the 0.3 N·m load',le.toFixed(0)+' mrad',Ki===0?'PD needs an error to make holding torque: TL/Kp = '+(300/Kp).toFixed(0)+' mrad.':Math.abs(le)<10?'The integral removed it.':'The integral is still working on it.',C.err);
+ sc(cs[4],'Torque noise (rms)',un.toFixed(3)+' N·m',un>.3?'Too much: heats the motor, makes noise. Lower Kd or fc.':un>.08?'Noticeable: D amplifies sensor noise.':'Fine.',C.trq);};
+w.draw=function(tp){const d=w.d,i=ix(d,tp);
+ drawMotor(mot,{ang:d.th[i],ref:d.r[i],trq:d.u[i],tmax:4,tl:d.t[i]>=1.6?.3:0,text:[['θ = '+d.th[i].toFixed(3)+' rad',C.pos],['u = '+d.u[i].toFixed(2)+' N·m',C.trq]]});
+ drawS(spc,d.poles,[]);
+ plot(c1,{t:d.t,t1:w.T,y0:-.1,y1:1.7,play:tp,extra:loadLine(1.6,'load'),series:[{y:d.r,c:C.ref,dash:[6,4],w:1.5,static:true},{y:d.th,c:C.pos}],labels:[['position θ (rad)',C.pos],['target',C.ref]]});
+ plot(c2,{t:d.t,t1:w.T,y0:d.ur[0],y1:d.ur[1],play:tp,series:[{y:d.u,c:C.trq,w:1.3}],labels:[['torque u (N·m)',C.trq]]});};
+widget(w);
+}
+
+}
+
+{
+{
+const root=$('#s4'),w={el:root,T:.6};
+const bm=root.querySelector('.bm'),bp=root.querySelector('.bp'),[c1,c2]=root.querySelectorAll('.pl');
+controls(root.querySelector('.cbox'),w,[
+ {k:'Kp',label:'Kp',min:.05,max:3,log:true,v:.5,fmt:v=>v.toFixed(2)},
+ {k:'Ki',label:'Ki',min:0,max:40,step:.5,v:2,fmt:v=>v.toFixed(1)},
+ {k:'Td',label:'Delay Td',min:0,max:.02,step:.00025,v:.002,fmt:v=>(v*1000).toFixed(2)+' ms'}]);
+presets(root.querySelector('.pbox'),w,[
+ ['Calm',{Kp:.5,Ki:2,Td:.002},'Low gain: lots of phase margin, a slower and smooth response.'],
+ ['Fast',{Kp:2,Ki:8,Td:.002},'4× the gain: 4× the bandwidth, still a healthy margin.'],
+ ['Fast + 8 ms delay',{Kp:2,Ki:8,Td:.008},'Same gains, more delay. |L| is unchanged, but the phase at crossover is gone: on the edge.'],
+ ['Calm + 8 ms delay',{Kp:.5,Ki:2,Td:.008},'Same delay with the calm gains: at a low crossover the delay costs little phase.']]);
+const cs=cards(root.querySelector('.cards'),4);
+const ti=.002;
+w.compute=function(){const {Kp,Ki,Td}=w.p,b={om:[],mag:[],ph:[],ph0:[]};let wc=null,phc=null,w180=null,m180=null;
+ const NB=700;for(let k=0;k<NB;k++){const om=Math.pow(10,4*k/(NB-1));const m=Math.hypot(Kp,Ki/om)*K0/Math.hypot(1,om*TAU0)/Math.hypot(1,om*ti);const p0=-Math.atan2(Ki/om,Kp)-Math.atan(om*TAU0)-Math.atan(om*ti),p=p0-om*Td;
+  if(k&&wc===null&&b.mag[k-1]>=0&&20*Math.log10(m)<0){const f=b.mag[k-1]/(b.mag[k-1]-20*Math.log10(m));wc=b.om[k-1]*Math.pow(om/b.om[k-1],f);phc=b.ph[k-1]+f*(p*180/Math.PI-b.ph[k-1]);}
+  if(k&&w180===null&&b.ph[k-1]>-180&&p*180/Math.PI<=-180){w180=om;m180=20*Math.log10(m);}
+  b.om.push(om);b.mag.push(20*Math.log10(m));b.ph.push(p*180/Math.PI);b.ph0.push(p0*180/Math.PI);}
+ const PM=wc?180+phc:null;
+ const dt=.0001,N=Math.round(w.T/dt)+1,nd=Math.round(Td/dt),buf=new Float64Array(Math.max(1,nd)),ai=1-Math.exp(-dt/ti),umax=20;let bi=0,om=0,Tq=0,I=0;
+ const d={dt:.001,t:[],w:[],u:[],r:[]};
+ for(let i=0;i<N;i++){const t=i*dt,r=t>=.05?50:0,e=r-om,uu=Kp*e+I,u=clamp(uu,-umax,umax);if(!(uu!==u&&Math.sign(e)===Math.sign(uu)))I+=Ki*e*dt;
+  let ud=u;if(nd>0){ud=buf[bi];buf[bi]=u;bi=(bi+1)%nd;}
+  if(i%10===0){d.t.push(t);d.w.push(om);d.u.push(ud);d.r.push(r);}
+  Tq+=(ud-Tq)*ai;om+=dt*(-om+K0*Tq)/TAU0;}
+ Object.assign(d,{b,wc,phc,PM,yW:range([d.w],{min:20,lo:-150,hi:220}),yU:range([d.u],{min:2})});w.d=d;
+ sc(cs[0],'Crossover ωc',wc?wc.toFixed(0)+' rad/s':'—',wc?'≈ '+(wc/2/Math.PI).toFixed(1)+' Hz: roughly the loop bandwidth.':'|L| never crosses 0 dB here.',C.ref);
+ sc(cs[1],'Phase margin',PM!=null?PM.toFixed(0)+'°':'—',PM==null?'':PM<0?'Unstable: it oscillates and grows (here capped by the torque limit).':PM<30?'Nearly unstable: strong ringing.':PM<45?'Rings, little robustness.':PM<=65?'Good: in the usual 45–60° range.':'Very calm, maybe slower than needed.',PM!=null&&PM<30?C.err:C.int);
+ sc(cs[2],'Phase eaten by the delay',wc?(wc*Td*180/Math.PI).toFixed(0)+'°':'—','ωc·Td. Doubling ωc doubles it, for the same delay.',C.err);
+ sc(cs[3],'Gain margin',w180?(-m180).toFixed(1)+' dB':'∞',w180?(-m180<0?'Negative: unstable.':-m180<6?'Small: a little more gain and it goes unstable.':'How much the gain may still grow before instability.'):'The phase never reaches −180°.',C.ref);};
+w.draw=function(tp){const d=w.d,b=d.b;
+ const vl=(g,X)=>{if(!d.wc)return;const x=X(d.wc);g.strokeStyle='#8a929c';g.lineWidth=1;g.setLineDash([4,3]);g.beginPath();g.moveTo(x,0);g.lineTo(x,2000);g.stroke();g.setLineDash([]);};
+ plot(bm,{xlog:true,t:b.om,t0:1,t1:1e4,y0:-40,y1:60,xu:' rad/s',xlab:false,series:[{y:b.mag,c:C.ref,static:true}],labels:[['|L| (dB)',C.ref]],
+  extra:(g,X,Y)=>{vl(g,X);g.strokeStyle=C.err;g.setLineDash([5,4]);g.beginPath();g.moveTo(0,Y(0));g.lineTo(2000,Y(0));g.stroke();g.setLineDash([]);if(d.wc){g.fillStyle=C.ref;g.beginPath();g.arc(X(d.wc),Y(0),4,0,7);g.fill();g.font='600 12px '+FONT;g.textAlign='left';g.textBaseline='bottom';g.fillText('ωc',X(d.wc)+5,Y(0)-3);}}});
+ plot(bp,{xlog:true,t:b.om,t0:1,t1:1e4,y0:-360,y1:0,yticks:[0,-90,-180,-270,-360],xu:' rad/s',series:[{y:b.ph0,c:C.noise,dash:[5,4],w:1.5,static:true},{y:b.ph,c:C.ref,static:true}],labels:[['phase ∠L (°)',C.ref],['no delay',C.noise]],
+  extra:(g,X,Y)=>{vl(g,X);g.strokeStyle=C.err;g.setLineDash([5,4]);g.beginPath();g.moveTo(0,Y(-180));g.lineTo(2000,Y(-180));g.stroke();g.setLineDash([]);
+   if(d.wc){const x=X(d.wc);g.strokeStyle=d.PM<0?C.err:C.int;g.lineWidth=6;g.lineCap='butt';g.beginPath();g.moveTo(x,Y(-180));g.lineTo(x,Y(Math.max(-360,d.phc)));g.stroke();g.fillStyle=g.strokeStyle;g.font='600 12px '+FONT;g.textBaseline='middle';const right=x>200;g.textAlign=right?'right':'left';g.fillText('PM '+d.PM.toFixed(0)+'°',x+(right?-8:8),Y(-180+(d.PM/2)));}}});
+ plot(c1,{t:d.t,t1:w.T,y0:d.yW[0],y1:d.yW[1],play:tp,series:[{y:d.r,c:C.ref,dash:[6,4],w:1.5,static:true},{y:d.w,c:C.spd}],labels:[['speed step response (rad/s)',C.spd]]});
+ plot(c2,{t:d.t,t1:w.T,y0:d.yU[0],y1:d.yU[1],play:tp,series:[{y:d.u,c:C.trq,w:1.5}],labels:[['torque (N·m)',C.trq]]});};
+widget(w);
+}
+
+}
+
+
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let playing=!reduce,clock=0,speed=1,last=performance.now();
+$('#play').textContent=playing?'Pause':'Play';
+$('#play').onclick=()=>{playing=!playing;$('#play').textContent=playing?'Pause':'Play';};
+document.querySelectorAll('#slow button').forEach(b=>b.onclick=()=>{speed=+b.dataset.v;document.querySelectorAll('#slow button').forEach(x=>x.classList.toggle('on',x===b));});
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(playing)clock+=dt*speed;
+ for(const w of W){if(!w.visible)continue;let tp;if(!playing&&clock===0)tp=w.T;else{const per=w.T+.8;tp=Math.min(clock%per,w.T);}try{w.draw(tp);}catch(e){console.error(e);}}
+ requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+
+}
+</script>
+</body>
+</html>
